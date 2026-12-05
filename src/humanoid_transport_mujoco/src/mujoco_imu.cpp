@@ -6,6 +6,7 @@
 
 #include <expected>
 #include <format>
+#include <ranges>
 
 #include <array>
 #include <string>
@@ -20,10 +21,10 @@ std::expected<ImuSensors, std::string> find_imu_sensors(const mjModel_ & model)
   std::array<int, 3> adr{-1, -1, -1};
   std::array<int, 3> count{0, 0, 0};
   for (int s = 0; s < model.nsensor; ++s) {
-    for (std::size_t k = 0; k < kTypes.size(); ++k) {
-      if (model.sensor_type[s] == kTypes[k]) {
-        adr[k] = model.sensor_adr[s];
-        ++count[k];
+    for (auto && [type, type_adr, type_count] : std::views::zip(kTypes, adr, count)) {
+      if (model.sensor_type[s] == type) {
+        type_adr = model.sensor_adr[s];
+        ++type_count;
       }
     }
   }

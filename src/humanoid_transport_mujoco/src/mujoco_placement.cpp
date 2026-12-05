@@ -106,7 +106,7 @@ std::expected<void, std::string> close_equality_constraints(
     const int type = model.jnt_type[j];
     const int dof = model.jnt_dofadr[j];
     if ((type == mjtJoint::mjJNT_HINGE || type == mjtJoint::mjJNT_SLIDE) &&
-      std::find(held_dofs.begin(), held_dofs.end(), dof) == held_dofs.end())
+      !std::ranges::contains(held_dofs, dof))
     {
       movable.push_back(dof);
     }

@@ -6,6 +6,7 @@
 
 #include <expected>
 #include <format>
+#include <ranges>
 #include <span>
 
 #include <algorithm>
@@ -101,9 +102,7 @@ std::expected<InitialPose, std::string> resolve_initial_pose(
   }
   InitialPose pose;
   std::vector<int> held_dofs;
-  for (std::size_t i = 0; i < joints.size(); ++i) {
-    const auto & name = joints[i];
-    const double value = positions[i];
+  for (const auto & [name, value] : std::views::zip(joints, positions)) {
     const int joint = mj_name2id(&model, mjtObj::mjOBJ_JOINT, name.c_str());
     if (joint < 0) {
       return std::unexpected(std::format("initial_pose joint '{}' not found in model", name));
@@ -128,8 +127,7 @@ std::expected<InitialPose, std::string> resolve_initial_pose(
   }
   for (int j = 0; j < model.njnt; ++j) {
     const int adr = model.jnt_qposadr[j];
-    const bool named = std::ranges::any_of(
-      pose, [adr](const InitialJoint & joint) {return joint.qpos_adr == adr;});
+    const bool named = std::ranges::contains(pose, adr, &InitialJoint::qpos_adr);
     if (is_hinge_or_slide(model, j) && !named && data.qpos[adr] != model.qpos0[adr]) {
       pose.push_back({.qpos_adr = adr, .value = data.qpos[adr]});
     }
