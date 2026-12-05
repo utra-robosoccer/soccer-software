@@ -12,12 +12,13 @@
 #ifndef HUMANOID_ACTUATOR_SYSTEM__DRIVE_LAYOUT_HPP_
 #define HUMANOID_ACTUATOR_SYSTEM__DRIVE_LAYOUT_HPP_
 
+#include <expected>
+
 #include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 #include "hardware_interface/hardware_info.hpp"
@@ -62,7 +63,7 @@ struct DriveLayout
 /// command joint with position limits, whose input and coupler are state-only joints, and whose
 /// linkage FourBarLinkage::create() accepts over the output's limits; every state-only joint
 /// belongs to exactly one, and no joint to two.
-[[nodiscard]] std::variant<DriveLayout, std::string> drive_layout(
+[[nodiscard]] std::expected<DriveLayout, std::string> drive_layout(
   const hardware_interface::HardwareInfo & info);
 
 }  // namespace humanoid::actuator_system

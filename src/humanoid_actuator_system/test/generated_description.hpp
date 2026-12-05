@@ -4,13 +4,14 @@
 #ifndef GENERATED_DESCRIPTION_HPP_
 #define GENERATED_DESCRIPTION_HPP_
 
+#include <expected>
+
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <sstream>
 #include <string>
-#include <variant>
 #include <vector>
 
 #include "hardware_interface/component_parser.hpp"
@@ -125,17 +126,17 @@ struct LoadedLinkage
 };
 
 /// `linkage` loaded from its robot's description, or why it could not be.
-inline std::variant<LoadedLinkage, std::string> load(const GeneratedLinkage & linkage)
+inline std::expected<LoadedLinkage, std::string> load(const GeneratedLinkage & linkage)
 {
   auto info = parse_description(linkage.robot.urdf());
   if (!info) {
-    return "no single <ros2_control> block in " + linkage.robot.urdf().string();
+    return std::unexpected("no single <ros2_control> block in " + linkage.robot.urdf().string());
   }
   auto layout = drive_layout(*info);
-  if (const auto * error = std::get_if<std::string>(&layout)) {
-    return *error;
+  if (!layout) {
+    return std::unexpected(layout.error());
   }
-  auto & drives = std::get<DriveLayout>(layout);
+  auto & drives = *layout;
   for (const auto & transmission : info->transmissions) {
     if (transmission.name != linkage.name) {
       continue;
@@ -150,7 +151,7 @@ inline std::variant<LoadedLinkage, std::string> load(const GeneratedLinkage & li
       }
     }
   }
-  return "no linkage '" + linkage.name + "' drives a command joint";
+  return std::unexpected("no linkage '" + linkage.name + "' drives a command joint");
 }
 
 /// `count` evenly spaced samples of [lower, upper], both ends included.

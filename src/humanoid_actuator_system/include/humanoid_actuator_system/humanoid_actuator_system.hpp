@@ -21,6 +21,8 @@
 #ifndef HUMANOID_ACTUATOR_SYSTEM__HUMANOID_ACTUATOR_SYSTEM_HPP_
 #define HUMANOID_ACTUATOR_SYSTEM__HUMANOID_ACTUATOR_SYSTEM_HPP_
 
+#include <expected>
+
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -28,7 +30,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 #include "hardware_interface/handle.hpp"
@@ -119,14 +120,12 @@ private:
     /// Absolute.
     std::string safety_manifest_path;
   };
-  /// The parameters, or why they were rejected. (std::expected is C++23.)
-  using ParametersOrError = std::variant<Parameters, std::string>;
 
   // --- Member functions ---
 
   /// Looks up the handles of every interface the cycle uses, or says which one the framework did
   /// not export.
-  [[nodiscard]] std::optional<std::string> resolve_handles();
+  [[nodiscard]] std::expected<void, std::string> resolve_handles();
 
   /// Copies all five fields for all joints into one immutable cycle snapshot. Taken BEFORE
   /// validation, so that safety projection and transport both consume the same object and no
@@ -148,8 +147,9 @@ private:
   [[nodiscard]] transport::ExchangeResult exchange_once(
     transport::MonotonicStamp deadline) noexcept;
 
-  /// Declares the node's parameters and resolves the description's.
-  [[nodiscard]] ParametersOrError read_parameters() const;
+  /// Declares the node's parameters and resolves the description's, or says why they were
+  /// rejected.
+  [[nodiscard]] std::expected<Parameters, std::string> read_parameters() const;
 
   /// Logs `reason` and returns the failure, for a lifecycle callback to return.
   [[nodiscard]] hardware_interface::CallbackReturn fail(std::string_view reason) const;

@@ -2,6 +2,7 @@
 
 #include "humanoid_actuator_system/drive_layout.hpp"
 
+#include <expected>
 #include <format>
 
 #include <algorithm>
@@ -13,7 +14,6 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace humanoid::actuator_system
@@ -43,14 +43,14 @@ constexpr std::array<std::pair<std::string_view, int FourBarParameters::*>, 3> k
 static_assert(kRealParams.size() + kSignParams.size() == kFourBarParams.size());
 
 std::optional<std::size_t> index_of(const std::vector<std::string> & names, std::string_view name);
-std::variant<FourBarParameters, std::string> four_bar_parameters(
+std::expected<FourBarParameters, std::string> four_bar_parameters(
   const hardware_interface::TransmissionInfo & transmission);
 template<typename T>
-std::variant<T, std::string> parse_number(
+std::expected<T, std::string> parse_number(
   const hardware_interface::TransmissionInfo & transmission, std::string_view name);
 }  // namespace
 
-std::variant<DriveLayout, std::string> drive_layout(const hardware_interface::HardwareInfo & info)
+std::expected<DriveLayout, std::string> drive_layout(const hardware_interface::HardwareInfo & info)
 {
   DriveLayout layout;
   for (const auto & joint : info.joints) {
@@ -63,7 +63,7 @@ std::variant<DriveLayout, std::string> drive_layout(const hardware_interface::Ha
 
   for (const auto & transmission : info.transmissions) {
     const auto fail = [&transmission](std::string_view reason) {
-        return std::format("transmission '{}': {}", transmission.name, reason);
+        return std::unexpected(std::format("transmission '{}': {}", transmission.name, reason));
       };
     if (transmission.type != kFourBarPlugin) {
       return fail(std::format(
@@ -102,22 +102,21 @@ std::variant<DriveLayout, std::string> drive_layout(const hardware_interface::Ha
     }
 
     auto parameters = four_bar_parameters(transmission);
-    if (const auto * error = std::get_if<std::string>(&parameters)) {
-      return fail(*error);
+    if (!parameters) {
+      return fail(parameters.error());
     }
     const auto limits = info.limits.find(*output);
     if (limits == info.limits.end() || !limits->second.has_position_limits) {
       return fail(std::format("output '{}' has no position limits in the description", *output));
     }
     auto linkage = FourBarLinkage::create(
-      std::get<FourBarParameters>(parameters), limits->second.min_position,
-      limits->second.max_position);
-    if (const auto * error = std::get_if<std::string>(&linkage)) {
-      return fail(*error);
+      *parameters, limits->second.min_position, limits->second.max_position);
+    if (!linkage) {
+      return fail(linkage.error());
     }
 
     layout.linkages[*output_index] =
-      LinkageDrive{std::get<FourBarLinkage>(linkage), *input_index, *coupler_index};
+      LinkageDrive{*linkage, *input_index, *coupler_index};
     layout.transport_joints[*output_index] = input;
     ++uses[*input_index];
     ++uses[*coupler_index];
@@ -125,9 +124,10 @@ std::variant<DriveLayout, std::string> drive_layout(const hardware_interface::Ha
 
   for (std::size_t i = 0U; i < layout.passive_joints.size(); ++i) {
     if (uses[i] != 1) {
-      return std::format(
-        "state-only joint '{}' belongs to {} transmissions; it must belong to exactly one",
-        layout.passive_joints[i], uses[i]);
+      return std::unexpected(
+        std::format(
+          "state-only joint '{}' belongs to {} transmissions; it must belong to exactly one",
+          layout.passive_joints[i], uses[i]));
     }
   }
   return layout;
@@ -147,46 +147,46 @@ std::optional<std::size_t> index_of(const std::vector<std::string> & names, std:
 
 /// The four-bar's parameters from the transmission's <param>s: every one of kFourBarParams, and no
 /// other, each a number that parses in full.
-std::variant<FourBarParameters, std::string> four_bar_parameters(
+std::expected<FourBarParameters, std::string> four_bar_parameters(
   const hardware_interface::TransmissionInfo & transmission)
 {
   for (const auto & [name, _] : transmission.parameters) {
     if (std::ranges::find(kFourBarParams, name) == kFourBarParams.end()) {
-      return std::format("unknown <param> '{}'", name);
+      return std::unexpected(std::format("unknown <param> '{}'", name));
     }
   }
   FourBarParameters p;
   for (const auto & [name, member] : kRealParams) {
     auto value = parse_number<double>(transmission, name);
-    if (const auto * error = std::get_if<std::string>(&value)) {
-      return *error;
+    if (!value) {
+      return std::unexpected(value.error());
     }
-    p.*member = std::get<double>(value);
+    p.*member = *value;
   }
   for (const auto & [name, member] : kSignParams) {
     auto value = parse_number<int>(transmission, name);
-    if (const auto * error = std::get_if<std::string>(&value)) {
-      return *error;
+    if (!value) {
+      return std::unexpected(value.error());
     }
-    p.*member = std::get<int>(value);
+    p.*member = *value;
   }
   return p;
 }
 
 /// <param> `name` of `transmission` as a T, or why it is not one.
 template<typename T>
-std::variant<T, std::string> parse_number(
+std::expected<T, std::string> parse_number(
   const hardware_interface::TransmissionInfo & transmission, std::string_view name)
 {
   const auto it = transmission.parameters.find(std::string{name});
   if (it == transmission.parameters.end()) {
-    return std::format("required <param> '{}' is not set", name);
+    return std::unexpected(std::format("required <param> '{}' is not set", name));
   }
   const auto & text = it->second;
   T value{};
   const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
   if (error != std::errc{} || end != text.data() + text.size()) {
-    return std::format("<param> '{}' is '{}', not a number", name, text);
+    return std::unexpected(std::format("<param> '{}' is '{}', not a number", name, text));
   }
   return value;
 }

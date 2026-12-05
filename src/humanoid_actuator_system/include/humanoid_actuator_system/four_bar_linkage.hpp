@@ -11,9 +11,10 @@
 #ifndef HUMANOID_ACTUATOR_SYSTEM__FOUR_BAR_LINKAGE_HPP_
 #define HUMANOID_ACTUATOR_SYSTEM__FOUR_BAR_LINKAGE_HPP_
 
+#include <expected>
+
 #include <optional>
 #include <string>
-#include <variant>
 
 #include "humanoid_transport/batch_types.hpp"
 
@@ -66,7 +67,7 @@ public:
   /// at its zero pose, with the input at 0 when the output is, and over all of
   /// [output_lower_rad, output_upper_rad] without passing a toggle, where the ratio is unbounded
   /// and the motor's angle no longer determines the output's. to_input() accepts only that range.
-  [[nodiscard]] static std::variant<FourBarLinkage, std::string> create(
+  [[nodiscard]] static std::expected<FourBarLinkage, std::string> create(
     const FourBarParameters & parameters, double output_lower_rad, double output_upper_rad);
 
   // --- Real-time: no allocation, no exceptions. ---

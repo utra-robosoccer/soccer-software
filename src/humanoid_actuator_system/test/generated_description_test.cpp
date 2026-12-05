@@ -8,7 +8,6 @@
 #include <cmath>
 #include <optional>
 #include <string>
-#include <variant>
 #include <vector>
 
 #include "generated_description.hpp"
@@ -25,14 +24,12 @@ namespace
 {
 
 using humanoid::actuator_system::drive_layout;
-using humanoid::actuator_system::DriveLayout;
 using humanoid::actuator_system::hardware_contract_violation;
 using humanoid::actuator_system::parse_safety_manifest;
 using humanoid::actuator_system::testing::generated_linkages;
 using humanoid::actuator_system::testing::GeneratedLinkage;
 using humanoid::actuator_system::testing::LinkageName;
 using humanoid::actuator_system::testing::load;
-using humanoid::actuator_system::testing::LoadedLinkage;
 using humanoid::actuator_system::testing::parse_description;
 using humanoid::actuator_system::testing::samples;
 using humanoid::test_support::generated_robots;
@@ -40,7 +37,6 @@ using humanoid::test_support::GeneratedRobot;
 using humanoid::test_support::HoldsValue;
 using humanoid::test_support::RobotName;
 using humanoid::transport::JointCommand;
-using humanoid::transport::SafetyManifest;
 
 class GeneratedDescription : public ::testing::TestWithParam<GeneratedRobot>
 {
@@ -64,7 +60,7 @@ TEST_P(GeneratedDescription, DrivesEveryCommandJointThroughOneMotor)
 {
   const auto result = drive_layout(info_);
   ASSERT_THAT(result, HoldsValue());
-  const auto & layout = std::get<DriveLayout>(result);
+  const auto & layout = *result;
   ASSERT_EQ(layout.transport_joints.size(), layout.command_joints.size());
   ASSERT_EQ(layout.linkages.size(), layout.command_joints.size());
   std::size_t linkages = 0;
@@ -91,7 +87,7 @@ TEST_P(GeneratedDescription, KeysTheSafetyManifestsEnvelopesByMotor)
   EXPECT_THAT(
     parse_safety_manifest(
       YAML::LoadFile(GetParam().safety_manifest()),
-      std::get<DriveLayout>(layout).transport_joints),
+      layout->transport_joints),
     HoldsValue());
 }
 
@@ -104,7 +100,7 @@ TEST_P(GeneratedLinkageDrive, ReportsItsTransmissionsInputAndCouplerAndIsKnownBy
 {
   const auto loaded = load(GetParam());
   ASSERT_THAT(loaded, HoldsValue());
-  const auto & l = std::get<LoadedLinkage>(loaded);
+  const auto & l = *loaded;
   const auto role = [&l](const std::string & wanted) {
       for (const auto & joint : l.transmission.joints) {
         if (joint.role == wanted) {
@@ -128,11 +124,11 @@ TEST_P(GeneratedLinkageDrive, HoldsTheImageOfEveryCommandTheJointsLimitsAllowInI
   // its limit, stops the robot.
   const auto loaded = load(GetParam());
   ASSERT_THAT(loaded, HoldsValue());
-  const auto & l = std::get<LoadedLinkage>(loaded);
+  const auto & l = *loaded;
   const auto manifest = parse_safety_manifest(
     YAML::LoadFile(GetParam().robot.safety_manifest()), l.layout.transport_joints);
   ASSERT_THAT(manifest, HoldsValue());
-  const auto & envelope = std::get<SafetyManifest>(manifest).envelopes[l.output];
+  const auto & envelope = manifest->envelopes[l.output];
   const auto & limits = l.info.limits.at(l.output_joint());
 
   for (const double q : samples(l.lower, l.upper)) {

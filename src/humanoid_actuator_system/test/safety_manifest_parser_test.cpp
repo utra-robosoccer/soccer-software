@@ -3,7 +3,6 @@
 #include <gmock/gmock.h>
 
 #include <string>
-#include <variant>
 #include <vector>
 
 #include "humanoid_actuator_system/safety_manifest_parser.hpp"
@@ -17,7 +16,6 @@ using humanoid::actuator_system::parse_safety_manifest;
 using humanoid::test_support::HoldsError;
 using humanoid::test_support::HoldsValue;
 using humanoid::transport::kEnvelopeFields;
-using humanoid::transport::SafetyManifest;
 using ::testing::_;
 using ::testing::HasSubstr;
 
@@ -51,7 +49,7 @@ TEST(SafetyManifestParser, ReadsEachKeyIntoItsOwnField)
 {
   const auto result = parse(valid_manifest());
   ASSERT_THAT(result, HoldsValue());
-  const auto & manifest = std::get<SafetyManifest>(result);
+  const auto & manifest = *result;
   EXPECT_EQ(manifest.joint_count, kJoints.size());
   EXPECT_EQ(manifest.max_consecutive_bad_cycles, 3U);
   EXPECT_EQ(manifest.feedback_max_age_us, 15000U);
@@ -68,8 +66,7 @@ TEST(SafetyManifestParser, OrdersEnvelopesByTheDescriptionNotTheFile)
   const std::vector<std::string> reversed{kJoints.rbegin(), kJoints.rend()};
   const auto result = parse(valid_manifest(), reversed);
   ASSERT_THAT(result, HoldsValue());
-  EXPECT_EQ(
-    std::get<SafetyManifest>(result).envelopes[0].*kEnvelopeFields[0].member, 10.0);
+  EXPECT_EQ(result->envelopes[0].*kEnvelopeFields[0].member, 10.0);
 }
 
 TEST(SafetyManifestParser, RejectsAnotherSchemaVersion)

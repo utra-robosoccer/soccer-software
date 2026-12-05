@@ -2,6 +2,7 @@
 
 #include "humanoid_actuator_system/humanoid_actuator_system.hpp"
 
+#include <expected>
 #include <format>
 
 #include <algorithm>
@@ -11,7 +12,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "ament_index_cpp/get_package_share_directory.hpp"
@@ -54,16 +54,16 @@ hardware_interface::CallbackReturn HumanoidActuatorSystem::on_init(
     return fail(std::format("Robot description: {}", *violation));
   }
   auto layout = drive_layout(info_);
-  if (const auto * error = std::get_if<std::string>(&layout)) {
-    return fail(std::format("Robot description: {}", *error));
+  if (!layout) {
+    return fail(std::format("Robot description: {}", layout.error()));
   }
-  layout_ = std::move(std::get<DriveLayout>(layout));
+  layout_ = *std::move(layout);
 
   auto parameters = read_parameters();
-  if (const auto * error = std::get_if<std::string>(&parameters)) {
-    return fail(*error);
+  if (!parameters) {
+    return fail(parameters.error());
   }
-  parameters_ = std::move(std::get<Parameters>(parameters));
+  parameters_ = *std::move(parameters);
   return hardware_interface::CallbackReturn::SUCCESS;
 }
 
@@ -98,11 +98,12 @@ hardware_interface::CallbackReturn HumanoidActuatorSystem::on_configure(
     return fail(std::format(
       "Failed to load safety manifest '{}': {}", parameters_.safety_manifest_path, e.what()));
   }
-  auto parsed = parse_safety_manifest(manifest_yaml, motors);
-  if (const auto * error = std::get_if<std::string>(&parsed)) {
-    return fail(std::format("Safety manifest '{}': {}", parameters_.safety_manifest_path, *error));
+  const auto parsed = parse_safety_manifest(manifest_yaml, motors);
+  if (!parsed) {
+    return fail(
+      std::format("Safety manifest '{}': {}", parameters_.safety_manifest_path, parsed.error()));
   }
-  safety_manifest_ = std::get<transport::SafetyManifest>(parsed);
+  safety_manifest_ = *parsed;
 
   // 3. Configure safety kernel
   if (!safety_kernel_.configure(joint_manifest_, safety_manifest_)) {
@@ -142,8 +143,8 @@ hardware_interface::CallbackReturn HumanoidActuatorSystem::on_configure(
   }
 
   // 7. Preallocate batches, and look up the interfaces the cycle uses.
-  if (const auto error = resolve_handles()) {
-    return fail(*error);
+  if (const auto resolved = resolve_handles(); !resolved) {
+    return fail(resolved.error());
   }
   // Until a controller writes them, the tuples hold zeros, as the storage they replace did: a
   // switch not requested as soon as possible runs on the service thread and can pass authority
@@ -451,7 +452,7 @@ void HumanoidActuatorSystem::write_state(
   }
 }
 
-std::optional<std::string> HumanoidActuatorSystem::resolve_handles()
+std::expected<void, std::string> HumanoidActuatorSystem::resolve_handles()
 {
   const auto name = [](std::string_view prefix, std::string_view field) {
       return std::format("{}/{}", prefix, field);
@@ -479,9 +480,10 @@ std::optional<std::string> HumanoidActuatorSystem::resolve_handles()
       }
     }
   } catch (const std::runtime_error & e) {
-    return std::format("An interface the description declares was not exported: {}", e.what());
+    return std::unexpected(
+      std::format("An interface the description declares was not exported: {}", e.what()));
   }
-  return std::nullopt;
+  return {};
 }
 
 void HumanoidActuatorSystem::log_exchange_stats() const
@@ -518,23 +520,25 @@ void HumanoidActuatorSystem::enter_protective_state(
   authority_ = CommandAuthority::kProtective;
 }
 
-HumanoidActuatorSystem::ParametersOrError HumanoidActuatorSystem::read_parameters() const
+std::expected<HumanoidActuatorSystem::Parameters, std::string>
+HumanoidActuatorSystem::read_parameters() const
 {
   const auto node = get_node();
   if (!node) {
-    return std::string{"ros2_control created no node for this component; cannot declare its "
-      "parameters"};
+    return std::unexpected(
+      "ros2_control created no node for this component; cannot declare its parameters");
   }
   Parameters parameters;
   try {
     parameters.transport_plugin =
       actuator_system_parameters::ParamListener(node).get_params().transport_plugin;
   } catch (const rclcpp::exceptions::ParameterUninitializedException & e) {
-    return std::format(
-      "{}. Set it under '{}' in the controller_manager parameter file.", e.what(),
-      node->get_fully_qualified_name());
+    return std::unexpected(
+      std::format(
+        "{}. Set it under '{}' in the controller_manager parameter file.", e.what(),
+        node->get_fully_qualified_name()));
   } catch (const std::exception & e) {
-    return std::string{e.what()};
+    return std::unexpected(e.what());
   }
 
   // The manifest location is part of the generated description; hardware_contract_violation()
@@ -548,7 +552,7 @@ HumanoidActuatorSystem::ParametersOrError HumanoidActuatorSystem::read_parameter
       parameters.safety_manifest_path =
         ament_index_cpp::get_package_share_directory(package) + "/" + path;
     } catch (const ament_index_cpp::PackageNotFoundError & e) {
-      return std::format("Package '{}' not found: {}", package, e.what());
+      return std::unexpected(std::format("Package '{}' not found: {}", package, e.what()));
     }
   }
   return parameters;
