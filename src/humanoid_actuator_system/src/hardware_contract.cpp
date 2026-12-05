@@ -27,7 +27,7 @@ std::optional<std::string> hardware_contract_violation(
   const hardware_interface::HardwareInfo & info)
 {
   for (const auto & [name, _] : info.hardware_parameters) {
-    if (std::ranges::find(kHardwareParams, name) == std::ranges::end(kHardwareParams)) {
+    if (!std::ranges::contains(kHardwareParams, name)) {
       return std::format("unknown <hardware> parameter '{}'", name);
     }
   }

@@ -4,6 +4,7 @@
 
 #include <expected>
 #include <format>
+#include <ranges>
 
 #include <algorithm>
 #include <array>
@@ -44,7 +45,7 @@ std::expected<transport::SafetyManifest, std::string> parse_safety_manifest(
       return std::unexpected("the manifest is not a map");
     }
     const auto is_top_level = [](std::string_view key) {
-        return std::find(kTopLevelKeys.begin(), kTopLevelKeys.end(), key) != kTopLevelKeys.end();
+        return std::ranges::contains(kTopLevelKeys, key);
       };
     if (const auto key = unexpected_key(manifest, is_top_level)) {
       return std::unexpected(std::format("unexpected key '{}'", *key));
@@ -80,32 +81,29 @@ std::expected<transport::SafetyManifest, std::string> parse_safety_manifest(
       return std::unexpected("'envelopes' is not a map");
     }
     const auto is_joint = [joint_names](std::string_view key) {
-        return std::find(joint_names.begin(), joint_names.end(), key) != joint_names.end();
+        return std::ranges::contains(joint_names, key);
       };
     if (const auto key = unexpected_key(envelopes, is_joint)) {
       return std::unexpected(std::format("envelope for '{}', which is not a declared joint", *key));
     }
     const auto is_field = [](std::string_view key) {
-        return std::any_of(
-          transport::kEnvelopeFields.begin(), transport::kEnvelopeFields.end(),
-          [key](const auto & field) {return field.name == key;});
+        return std::ranges::contains(
+          transport::kEnvelopeFields, key, &transport::NamedField<transport::JointEnvelope>::name);
       };
-    for (std::size_t i = 0U; i < joint_names.size(); ++i) {
-      const YAML::Node envelope = at(envelopes, joint_names[i]);
-      if (!envelope || !envelope.IsMap()) {
-        return std::unexpected(std::format("no envelope for joint '{}'", joint_names[i]));
+    for (auto && [name, envelope] : std::views::zip(joint_names, out.envelopes)) {
+      const YAML::Node entry = at(envelopes, name);
+      if (!entry || !entry.IsMap()) {
+        return std::unexpected(std::format("no envelope for joint '{}'", name));
       }
-      if (const auto key = unexpected_key(envelope, is_field)) {
-        return std::unexpected(
-          std::format("joint '{}': unexpected key '{}'", joint_names[i], *key));
+      if (const auto key = unexpected_key(entry, is_field)) {
+        return std::unexpected(std::format("joint '{}': unexpected key '{}'", name, *key));
       }
       for (const auto & field : transport::kEnvelopeFields) {
-        const YAML::Node value = at(envelope, field.name);
+        const YAML::Node value = at(entry, field.name);
         if (!value) {
-          return std::unexpected(
-            std::format("joint '{}': missing key '{}'", joint_names[i], field.name));
+          return std::unexpected(std::format("joint '{}': missing key '{}'", name, field.name));
         }
-        out.envelopes[i].*field.member = value.as<double>();
+        envelope.*field.member = value.as<double>();
       }
     }
     return out;
