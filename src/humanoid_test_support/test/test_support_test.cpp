@@ -4,10 +4,11 @@
 
 #include <gmock/gmock.h>
 
+#include <expected>
+
 #include <algorithm>
 #include <filesystem>
 #include <string>
-#include <variant>
 #include <vector>
 
 #include "humanoid_test_support/generated_robots.hpp"
@@ -25,20 +26,25 @@ using humanoid::test_support::safety_manifest;
 using ::testing::HasSubstr;
 using ::testing::Not;
 
-using Result = std::variant<int, std::string>;
+using Result = std::expected<int, std::string>;
+using Outcome = std::expected<void, std::string>;
 
 TEST(Matchers, HoldsValueMatchesOnlyAValue)
 {
   EXPECT_THAT(Result{7}, HoldsValue());
-  EXPECT_THAT(Result{"no"}, Not(HoldsValue()));
+  EXPECT_THAT(Result{std::unexpected("no")}, Not(HoldsValue()));
+  EXPECT_THAT(Outcome{}, HoldsValue());
+  EXPECT_THAT(Outcome{std::unexpected("no")}, Not(HoldsValue()));
 }
 
 TEST(Matchers, HoldsErrorMatchesOnlyAnErrorItsMatcherAccepts)
 {
-  EXPECT_THAT(Result{"joint 1 already wired"}, HoldsError(HasSubstr("already wired")));
-  EXPECT_THAT(Result{"joint 1 already wired"}, Not(HoldsError(HasSubstr("sign"))));
+  const Result wired{std::unexpected("joint 1 already wired")};
+  EXPECT_THAT(wired, HoldsError(HasSubstr("already wired")));
+  EXPECT_THAT(wired, Not(HoldsError(HasSubstr("sign"))));
   EXPECT_THAT(Result{7}, Not(HoldsError(HasSubstr(""))));
-  EXPECT_THAT(Result{"exact"}, HoldsError(std::string{"exact"}));
+  EXPECT_THAT(Outcome{}, Not(HoldsError(HasSubstr(""))));
+  EXPECT_THAT(Result{std::unexpected("exact")}, HoldsError(std::string{"exact"}));
 }
 
 TEST(Manifests, NameTheJointsInOrderAndCountThem)
