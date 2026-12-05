@@ -92,7 +92,7 @@ private:
   /// The reference `msg` gives this controller's joints, matched by name, or why it gives none: a
   /// joint missing, named twice or without a position. Other joints' names are ignored, and a
   /// velocity or effort that `msg` leaves out is zero.
-  static std::expected<ReferenceFrame, std::string> make_reference(
+  [[nodiscard]] static std::expected<ReferenceFrame, std::string> make_reference(
     const Parameters & parameters, const sensor_msgs::msg::JointState & msg);
 
   /// Joint j's tuple: these targets with joint j's gains from `parameters`.

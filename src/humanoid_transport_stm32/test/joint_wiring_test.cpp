@@ -32,7 +32,8 @@ using ::testing::Optional;
 constexpr JointWiring kMirrored{.direction_sign = -1, .zero_offset_rad = 0.5};
 
 /// make_layout() of a braced list, which a std::span cannot be built from.
-std::expected<WiringLayout, std::string> layout(const std::vector<JointWiring> & joints)
+[[nodiscard]] std::expected<WiringLayout, std::string> layout(
+  const std::vector<JointWiring> & joints)
 {
   return make_layout(joints);
 }

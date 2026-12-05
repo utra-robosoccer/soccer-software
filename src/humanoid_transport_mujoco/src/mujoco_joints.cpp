@@ -20,7 +20,7 @@ namespace
 {
 
 bool is_hinge_or_slide(const mjModel & model, int joint) noexcept;
-std::expected<int, std::string> find_mit_actuator(const mjModel & model, int joint);
+[[nodiscard]] std::expected<int, std::string> find_mit_actuator(const mjModel & model, int joint);
 void set_gains(mjModel & model, int actuator, double stiffness, double damping) noexcept;
 
 }  // namespace

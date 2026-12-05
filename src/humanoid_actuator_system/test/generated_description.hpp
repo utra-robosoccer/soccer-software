@@ -126,7 +126,8 @@ struct LoadedLinkage
 };
 
 /// `linkage` loaded from its robot's description, or why it could not be.
-inline std::expected<LoadedLinkage, std::string> load(const GeneratedLinkage & linkage)
+[[nodiscard]] inline std::expected<LoadedLinkage, std::string> load(
+  const GeneratedLinkage & linkage)
 {
   auto info = parse_description(linkage.robot.urdf());
   if (!info) {
