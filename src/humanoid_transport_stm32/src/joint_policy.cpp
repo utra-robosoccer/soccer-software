@@ -2,6 +2,8 @@
 
 #include "humanoid_transport_stm32/joint_policy.hpp"
 
+#include <utility>
+
 namespace humanoid::transport_stm32
 {
 
@@ -77,13 +79,13 @@ ArmingVerdict judge_clearing(
   for (std::uint8_t joint = 0; joint < layout.joint_count; ++joint) {
     const JointWiring & wiring = layout.joints[joint];
     const auto motor = find_motor(telemetry, wiring.chain, wiring.motor);
-    if (motor && motor->drive_state == static_cast<std::uint8_t>(wire::DriveState::DRV_FAULT) &&
+    if (motor && motor->drive_state == std::to_underlying(wire::DriveState::DRV_FAULT) &&
       elapsed >= fault_grace)
     {
       return {ArmingVerdict::Status::kFailed, joint};
     }
     const bool cleared = motor &&
-      motor->drive_state == static_cast<std::uint8_t>(wire::DriveState::DRV_DISABLED) &&
+      motor->drive_state == std::to_underlying(wire::DriveState::DRV_DISABLED) &&
       reports_within(*motor, max_age);
     if (!cleared && verdict.status == ArmingVerdict::Status::kReached) {
       verdict = {ArmingVerdict::Status::kWaiting, joint};
@@ -100,11 +102,11 @@ ArmingVerdict judge_arming(
   for (std::uint8_t joint = 0; joint < layout.joint_count; ++joint) {
     const JointWiring & wiring = layout.joints[joint];
     const auto motor = find_motor(telemetry, wiring.chain, wiring.motor);
-    if (motor && motor->drive_state == static_cast<std::uint8_t>(wire::DriveState::DRV_FAULT)) {
+    if (motor && motor->drive_state == std::to_underlying(wire::DriveState::DRV_FAULT)) {
       return {ArmingVerdict::Status::kFailed, joint};
     }
     const bool armed = motor &&
-      motor->drive_state == static_cast<std::uint8_t>(wire::DriveState::DRV_ENABLED) &&
+      motor->drive_state == std::to_underlying(wire::DriveState::DRV_ENABLED) &&
       reports_within(*motor, max_age);
     if (!armed && verdict.status == ArmingVerdict::Status::kReached) {
       verdict = {ArmingVerdict::Status::kWaiting, joint};

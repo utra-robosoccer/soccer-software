@@ -1,7 +1,7 @@
 // Copyright 2026 UTRA-RoboSoccer
 // The read-only probe, against the fake master.
 
-#include <gtest/gtest.h>
+#include <gmock/gmock.h>
 
 #include <chrono>
 #include <sstream>
@@ -16,6 +16,7 @@ namespace
 using namespace std::chrono_literals;  // NOLINT(build/namespaces)
 using humanoid::transport_stm32::probe_master;
 using humanoid::transport_stm32::testing::FakeMaster;
+using ::testing::HasSubstr;
 
 TEST(LinkProbe, ReportsAHealthyMasterAndSendsNothing)
 {
@@ -29,13 +30,13 @@ TEST(LinkProbe, ReportsAHealthyMasterAndSendsNothing)
   EXPECT_TRUE(probe_master(fake.device(), 1500ms, out)) << out.str();
 
   const std::string report = out.str();
-  EXPECT_NE(report.find("protocol version 10 (matches)"), std::string::npos) << report;
-  EXPECT_NE(report.find("polls at 200 Hz, telemetry 200 Hz"), std::string::npos) << report;
-  EXPECT_NE(report.find("= 200.0 Hz"), std::string::npos) << report;  // the fake's 5 ms cycle
-  EXPECT_NE(report.find("chain 0: link ALIVE, 2 motor(s)"), std::string::npos) << report;
-  EXPECT_NE(report.find("chain 1: link ALIVE, 1 motor(s)"), std::string::npos) << report;
-  EXPECT_NE(report.find("DISABLED"), std::string::npos) << report;  // a disarmed motor
-  EXPECT_NE(report.find("OK"), std::string::npos) << report;
+  EXPECT_THAT(report, HasSubstr("protocol version 10 (matches)"));
+  EXPECT_THAT(report, HasSubstr("polls at 200 Hz, telemetry 200 Hz"));
+  EXPECT_THAT(report, HasSubstr("= 200.0 Hz"));  // the fake's 5 ms cycle
+  EXPECT_THAT(report, HasSubstr("chain 0: link ALIVE, 2 motor(s)"));
+  EXPECT_THAT(report, HasSubstr("chain 1: link ALIVE, 1 motor(s)"));
+  EXPECT_THAT(report, HasSubstr("DISABLED"));  // a disarmed motor
+  EXPECT_THAT(report, HasSubstr("OK"));
 
   // The one guarantee that matters for first contact with a live robot.
   EXPECT_EQ(fake.commands_received(), 0U);
@@ -50,14 +51,14 @@ TEST(LinkProbe, NamesAMasterOnAnotherProtocolVersion)
 
   std::ostringstream out;
   EXPECT_FALSE(probe_master(fake.device(), 400ms, out));
-  EXPECT_NE(out.str().find("speaks protocol version 7"), std::string::npos) << out.str();
+  EXPECT_THAT(out.str(), HasSubstr("speaks protocol version 7"));
 }
 
 TEST(LinkProbe, FailsClearlyOnAMissingDevice)
 {
   std::ostringstream out;
   EXPECT_FALSE(probe_master("/dev/definitely-not-a-serial-port", 100ms, out));
-  EXPECT_NE(out.str().find("FAIL"), std::string::npos);
+  EXPECT_THAT(out.str(), HasSubstr("FAIL"));
 }
 
 TEST(LinkProbe, FailsClearlyWhenTheMasterIsSilent)
@@ -65,7 +66,7 @@ TEST(LinkProbe, FailsClearlyWhenTheMasterIsSilent)
   FakeMaster fake(FakeMaster::Config{});  // never started
   std::ostringstream out;
   EXPECT_FALSE(probe_master(fake.device(), 200ms, out));
-  EXPECT_NE(out.str().find("no MASTER_STATUS"), std::string::npos) << out.str();
+  EXPECT_THAT(out.str(), HasSubstr("no MASTER_STATUS"));
 }
 
 }  // namespace

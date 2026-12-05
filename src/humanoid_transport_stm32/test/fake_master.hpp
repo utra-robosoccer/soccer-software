@@ -28,6 +28,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "humanoid_transport_stm32/serial_port.hpp"
@@ -142,8 +143,8 @@ public:
 private:
   struct Motor
   {
-    std::uint8_t drive_state{static_cast<std::uint8_t>(wire::DriveState::DRV_DISABLED)};
-    std::uint8_t drive_fault{static_cast<std::uint8_t>(wire::DriveFault::DRVF_NONE)};
+    std::uint8_t drive_state{std::to_underlying(wire::DriveState::DRV_DISABLED)};
+    std::uint8_t drive_fault{std::to_underlying(wire::DriveFault::DRVF_NONE)};
     std::uint8_t rs_mode{0};  // RobStride Type-2: 0 reset, 2 run
     /// What the slave last heard from the drive: what telemetry reports and what a tuple captures.
     std::int16_t pos{0};

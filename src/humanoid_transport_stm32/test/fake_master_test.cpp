@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <utility>
 
 #include "fake_master.hpp"
 #include "humanoid_transport_stm32/wire_protocol.hpp"
@@ -37,9 +38,9 @@ wire::CmdRobot command_for(std::uint8_t chain, wire::DriveReq req, std::uint16_t
     command.chains[c].chain_id = c;
     command.chains[c].n_motors = 1;
     command.chains[c].motors[0].drive_req =
-      static_cast<std::uint8_t>(wire::DriveReq::DRV_REQ_DISABLE);
+      std::to_underlying(wire::DriveReq::DRV_REQ_DISABLE);
   }
-  command.chains[chain].motors[0].drive_req = static_cast<std::uint8_t>(req);
+  command.chains[chain].motors[0].drive_req = std::to_underlying(req);
   return command;
 }
 

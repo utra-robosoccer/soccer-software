@@ -19,6 +19,7 @@
 #include <cstring>
 #include <limits>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "humanoid_transport_stm32/wire_protocol.hpp"
@@ -66,11 +67,11 @@ RobotTelemetry sample_telemetry()
   tele.cmd_missing = 7;
   tele.cmd_duplicate = 8;
   tele.n_chains = 2;
-  tele.robot_state = static_cast<std::uint8_t>(RobotState::ROBOT_READY);
+  tele.robot_state = std::to_underlying(RobotState::ROBOT_READY);
 
   tele.chains[0].chain_id = 0;
   tele.chains[0].n_motors = 2;
-  tele.chains[0].link = static_cast<std::uint8_t>(ChainLink::CHAIN_LINK_ALIVE);
+  tele.chains[0].link = std::to_underlying(ChainLink::CHAIN_LINK_ALIVE);
   tele.chains[0].spi_seq_echo = 7;
   tele.chains[0].spi_resyncs = 1;
   tele.chains[0].slave_time_us = 123456789U;
@@ -83,8 +84,8 @@ RobotTelemetry sample_telemetry()
   m0.vel = -250;
   m0.tau = 1234;
   m0.temp_c = 41;
-  m0.drive_state = static_cast<std::uint8_t>(DriveState::DRV_ENABLED);
-  m0.drive_fault = static_cast<std::uint8_t>(DriveFault::DRVF_NONE);
+  m0.drive_state = std::to_underlying(DriveState::DRV_ENABLED);
+  m0.drive_fault = std::to_underlying(DriveFault::DRVF_NONE);
   m0.rs_mode = 2;
   m0.rs_fault_bits = 0x04;
   m0.flags = 0x08;
@@ -97,16 +98,16 @@ RobotTelemetry sample_telemetry()
   m1.vel = 32767;
   m1.tau = -32768;
   m1.temp_c = 255;
-  m1.drive_state = static_cast<std::uint8_t>(DriveState::DRV_FAULT);
-  m1.drive_fault = static_cast<std::uint8_t>(DriveFault::DRVF_OVERTORQUE);
+  m1.drive_state = std::to_underlying(DriveState::DRV_FAULT);
+  m1.drive_fault = std::to_underlying(DriveFault::DRVF_OVERTORQUE);
   m1.fb_age_ms = 255;
   m1.rs_fault_word = 0xFFFFFFFFU;
 
   tele.chains[1].chain_id = 1;
   tele.chains[1].n_motors = 1;
-  tele.chains[1].link = static_cast<std::uint8_t>(ChainLink::CHAIN_LINK_ALIVE);
-  tele.chains[1].motors[0].drive_state = static_cast<std::uint8_t>(DriveState::DRV_FAULT);
-  tele.chains[1].motors[0].drive_fault = static_cast<std::uint8_t>(DriveFault::DRVF_MASTER_LOST);
+  tele.chains[1].link = std::to_underlying(ChainLink::CHAIN_LINK_ALIVE);
+  tele.chains[1].motors[0].drive_state = std::to_underlying(DriveState::DRV_FAULT);
+  tele.chains[1].motors[0].drive_fault = std::to_underlying(DriveFault::DRVF_MASTER_LOST);
   return tele;
 }
 
@@ -218,7 +219,7 @@ TEST(WireEncodeCommand, CarriesTheRequestByteAndTheFullTuple)
 
   const auto encoded = encode_command(DriveReq::DRV_REQ_ENABLE, setpoint, kCmdFlagValid);
   EXPECT_TRUE(encoded.representable);
-  EXPECT_EQ(encoded.command.drive_req, static_cast<std::uint8_t>(DriveReq::DRV_REQ_ENABLE));
+  EXPECT_EQ(encoded.command.drive_req, std::to_underlying(DriveReq::DRV_REQ_ENABLE));
   EXPECT_NE(encoded.command.flags & kCmdFlagValid, 0);
   EXPECT_EQ(encoded.command.pos, 5000);
   EXPECT_EQ(encoded.command.vel, -125);
@@ -277,12 +278,12 @@ TEST(WireDecode, TelemetryRoundTripsThroughFramingAndTheDecoder)
   EXPECT_EQ(tele->cmd_on_time, 5);
   EXPECT_EQ(tele->cmd_duplicate, 8);
   EXPECT_EQ(tele->n_chains, 2);
-  EXPECT_EQ(tele->robot_state, static_cast<std::uint8_t>(RobotState::ROBOT_READY));
+  EXPECT_EQ(tele->robot_state, std::to_underlying(RobotState::ROBOT_READY));
 
   const auto & chain0 = tele->chains[0];
   EXPECT_EQ(chain0.chain_id, 0);
   EXPECT_EQ(chain0.n_motors, 2);
-  EXPECT_EQ(chain0.link, static_cast<std::uint8_t>(ChainLink::CHAIN_LINK_ALIVE));
+  EXPECT_EQ(chain0.link, std::to_underlying(ChainLink::CHAIN_LINK_ALIVE));
   EXPECT_EQ(chain0.slave_time_us, 123456789U);
   EXPECT_EQ(chain0.can_tx_errors, 3);
 
@@ -291,8 +292,8 @@ TEST(WireDecode, TelemetryRoundTripsThroughFramingAndTheDecoder)
   EXPECT_EQ(m0.vel, -250);
   EXPECT_EQ(m0.tau, 1234);
   EXPECT_EQ(m0.temp_c, 41);
-  EXPECT_EQ(m0.drive_state, static_cast<std::uint8_t>(DriveState::DRV_ENABLED));
-  EXPECT_EQ(m0.drive_fault, static_cast<std::uint8_t>(DriveFault::DRVF_NONE));
+  EXPECT_EQ(m0.drive_state, std::to_underlying(DriveState::DRV_ENABLED));
+  EXPECT_EQ(m0.drive_fault, std::to_underlying(DriveFault::DRVF_NONE));
   EXPECT_EQ(m0.rs_mode, 2);
   EXPECT_EQ(m0.rs_fault_bits, 0x04);
   EXPECT_EQ(m0.fb_age_ms, 3);
@@ -303,13 +304,13 @@ TEST(WireDecode, TelemetryRoundTripsThroughFramingAndTheDecoder)
   EXPECT_EQ(m1.pos, -31416);
   EXPECT_EQ(m1.vel, 32767);
   EXPECT_EQ(m1.tau, -32768);
-  EXPECT_EQ(m1.drive_state, static_cast<std::uint8_t>(DriveState::DRV_FAULT));
-  EXPECT_EQ(m1.drive_fault, static_cast<std::uint8_t>(DriveFault::DRVF_OVERTORQUE));
+  EXPECT_EQ(m1.drive_state, std::to_underlying(DriveState::DRV_FAULT));
+  EXPECT_EQ(m1.drive_fault, std::to_underlying(DriveFault::DRVF_OVERTORQUE));
   EXPECT_EQ(m1.rs_fault_word, 0xFFFFFFFFU);
 
   const auto & chain1 = tele->chains[1];
   EXPECT_EQ(chain1.chain_id, 1);
-  EXPECT_EQ(chain1.motors[0].drive_fault, static_cast<std::uint8_t>(DriveFault::DRVF_MASTER_LOST));
+  EXPECT_EQ(chain1.motors[0].drive_fault, std::to_underlying(DriveFault::DRVF_MASTER_LOST));
 
   // Only the transmitted prefix is decoded; chains beyond n_chains stay zero.
   EXPECT_EQ(tele->chains[2].n_motors, 0);
@@ -455,7 +456,7 @@ TEST(FrameScanner, AnImplausibleLengthIsDroppedWithoutWaitingForItsBody)
   // A header claiming a payload larger than any frame of this protocol must not make the scanner
   // wait for bytes that will never come.
   MsgHeader header{};
-  header.type = static_cast<std::uint16_t>(MessageType::MSG_ROBOT_TELE);
+  header.type = std::to_underlying(MessageType::MSG_ROBOT_TELE);
   header.len = static_cast<std::uint16_t>(kMaxPayload + 1);
   header.ver_flags = kProtocolVersion;
   std::array<std::uint8_t, kHeaderSize> bytes{};
@@ -475,7 +476,7 @@ TEST(FrameScanner, FramesOfAnotherProtocolVersionAreCountedAndNeverReturned)
 {
   std::array<std::uint8_t, 8> payload{1, 2, 3, 4, 5, 6, 7, 8};
   MsgHeader header{};
-  header.type = static_cast<std::uint16_t>(MessageType::MSG_MASTER_STATUS);
+  header.type = std::to_underlying(MessageType::MSG_MASTER_STATUS);
   header.len = static_cast<std::uint16_t>(payload.size());
   header.ver_flags = 7;  // an older master
   std::array<std::uint8_t, kHeaderSize> head_bytes{};
