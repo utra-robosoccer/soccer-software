@@ -4,6 +4,7 @@
 
 #include <mujoco/mujoco.h>
 
+#include <expected>
 #include <format>
 #include <span>
 
@@ -11,7 +12,6 @@
 #include <cmath>
 #include <optional>
 #include <string>
-#include <variant>
 #include <vector>
 
 namespace humanoid::transport_mujoco
@@ -76,22 +76,22 @@ std::optional<double> lowest_collision_z(
   return lowest;
 }
 
-std::variant<double, std::string> standing_root_z(
+std::expected<double, std::string> standing_root_z(
   const mjModel_ & model, mjData_ & data, int root_body, int root_qpos_adr)
 {
   mj_kinematics(&model, &data);
   const auto ground = ground_plane_z(model, data);
   if (!ground) {
-    return std::string{"floating-base robot but no horizontal ground plane in the model"};
+    return std::unexpected("floating-base robot but no horizontal ground plane in the model");
   }
   const auto lowest = lowest_collision_z(model, data, root_body);
   if (!lowest) {
-    return std::string{"floating-base robot has no collidable geometry to stand on"};
+    return std::unexpected("floating-base robot has no collidable geometry to stand on");
   }
   return data.qpos[root_qpos_adr + 2] + (*ground - *lowest);
 }
 
-std::optional<std::string> close_equality_constraints(
+std::expected<void, std::string> close_equality_constraints(
   const mjModel_ & model, mjData_ & data, std::span<const int> held_dofs)
 {
   // A closure pin's residual is a CAD-exported model's float noise at the zero pose, ~1e-16 m;
@@ -130,7 +130,7 @@ std::optional<std::string> close_equality_constraints(
       }
     }
     if (worst < kClosedM) {
-      return std::nullopt;
+      return {};
     }
     if (iteration == kMaxIterations || cols == 0) {
       break;
@@ -172,9 +172,10 @@ std::optional<std::string> close_equality_constraints(
     }
     mj_integratePos(&model, data.qpos, step.data(), 1.0);
   }
-  return std::format(
-    "the equality constraints cannot be closed at the initial pose: a residual of {:.3g} remains",
-    worst);
+  return std::unexpected(
+    std::format(
+      "the equality constraints cannot be closed at the initial pose: a residual of {:.3g} "
+      "remains", worst));
 }
 
 }  // namespace humanoid::transport_mujoco

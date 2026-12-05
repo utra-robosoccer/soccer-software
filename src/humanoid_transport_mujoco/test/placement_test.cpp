@@ -7,10 +7,10 @@
 #include <cmath>
 #include <optional>
 #include <string>
-#include <variant>
 #include <vector>
 
 #include "humanoid_test_support/generated_robots.hpp"
+#include "humanoid_test_support/matchers.hpp"
 #include "humanoid_test_support/mujoco_model.hpp"
 #include "humanoid_transport_mujoco/mujoco_placement.hpp"
 
@@ -18,6 +18,8 @@ namespace
 {
 
 using humanoid::test_support::GeneratedRobot;
+using humanoid::test_support::HoldsError;
+using humanoid::test_support::HoldsValue;
 using humanoid::test_support::load_model;
 using humanoid::test_support::load_model_xml;
 using humanoid::test_support::make_data;
@@ -124,9 +126,9 @@ TEST(Placement, StandingRootHeightRestsTheLowestGeomOnTheGround)
   const auto data = make_data(*model);
   const int base = mj_name2id(model.get(), mjtObj::mjOBJ_BODY, "base");
   // The box's bottom is 0.3 + 0.1 m below the root, which starts at the origin.
-  EXPECT_THAT(
-    standing_root_z(*model, *data, base, 0),
-    ::testing::VariantWith<double>(::testing::DoubleNear(0.4, 1e-12)));
+  const auto root_z = standing_root_z(*model, *data, base, 0);
+  ASSERT_THAT(root_z, HoldsValue());
+  EXPECT_NEAR(*root_z, 0.4, 1e-12);
 }
 
 TEST(Placement, NoGroundPlaneIsReported)
@@ -241,7 +243,7 @@ TEST_P(CloseEqualityConstraints, MovesTheLinkageAroundAHeldJoint)
   const int a = mj_name2id(model.get(), mjtObj::mjOBJ_JOINT, "a");
   data->qpos[model->jnt_qposadr[a]] = 0.3;
   const int held[] = {model->jnt_dofadr[a]};
-  EXPECT_EQ(close_equality_constraints(*model, *data, held), std::nullopt);
+  EXPECT_THAT(close_equality_constraints(*model, *data, held), HoldsValue());
   EXPECT_DOUBLE_EQ(qpos("a"), 0.3);
   EXPECT_NEAR(qpos("b"), 0.3, 1e-9);
   EXPECT_NEAR(qpos("coupler"), -0.3, 1e-9);
@@ -258,9 +260,9 @@ TEST_P(CloseEqualityConstraints, ReportsALoopThatCannotClose)
   data->qpos[model->jnt_qposadr[a]] = 0.3;
   data->qpos[model->jnt_qposadr[b]] = -0.3;
   const int held[] = {model->jnt_dofadr[a], model->jnt_dofadr[b]};
-  const auto error = close_equality_constraints(*model, *data, held);
-  ASSERT_TRUE(error);
-  EXPECT_THAT(*error, ::testing::HasSubstr("cannot be closed"));
+  EXPECT_THAT(
+    close_equality_constraints(*model, *data, held),
+    HoldsError(::testing::HasSubstr("cannot be closed")));
 }
 
 INSTANTIATE_TEST_SUITE_P(

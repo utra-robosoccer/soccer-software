@@ -4,6 +4,7 @@
 
 #include <mujoco/mujoco.h>
 
+#include <expected>
 #include <format>
 #include <span>
 
@@ -17,7 +18,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "humanoid_transport/timing.hpp"
@@ -31,8 +31,8 @@ namespace
 
 bool fail(std::string_view message);
 template<typename T>
-std::optional<T> value_or_fail(std::variant<T, std::string> result);
-std::variant<int, std::string> substeps_per_period(double timestep);
+std::optional<T> value_or_fail(std::expected<T, std::string> result);
+std::expected<int, std::string> substeps_per_period(double timestep);
 
 }  // namespace
 
@@ -93,8 +93,8 @@ bool MujocoActuatorTransport::configure(
       root_z_);
   }
 
-  if (const auto error = disturbance_.configure(*model_, params->push)) {
-    return fail(*error);
+  if (const auto configured = disturbance_.configure(*model_, params->push); !configured) {
+    return fail(configured.error());
   }
   if (const auto & push = params->push; push.force_n > 0.0) {
     std::cerr << std::format(
@@ -325,26 +325,27 @@ bool fail(std::string_view message)
 }
 
 template<typename T>
-std::optional<T> value_or_fail(std::variant<T, std::string> result)
+std::optional<T> value_or_fail(std::expected<T, std::string> result)
 {
-  if (const auto * error = std::get_if<std::string>(&result)) {
-    fail(*error);
+  if (!result) {
+    fail(result.error());
     return std::nullopt;
   }
-  return std::get<T>(std::move(result));
+  return *std::move(result);
 }
 
 // Physics must divide the control period exactly, or the two clocks beat (ADR-007-03).
-std::variant<int, std::string> substeps_per_period(double timestep)
+std::expected<int, std::string> substeps_per_period(double timestep)
 {
   constexpr double kPeriodS = std::chrono::duration<double>(humanoid::transport::kControlPeriod)
     .count();
   const double ratio = kPeriodS / timestep;
   const auto substeps = timestep > 0.0 ? std::lround(ratio) : 0L;
   if (substeps < 1 || std::abs(static_cast<double>(substeps) * timestep - kPeriodS) > 1e-9) {
-    return std::format(
-      "timestep {} s does not divide the {} s control period by an integer (ratio {})",
-      timestep, kPeriodS, ratio);
+    return std::unexpected(
+      std::format(
+        "timestep {} s does not divide the {} s control period by an integer (ratio {})",
+        timestep, kPeriodS, ratio));
   }
   return static_cast<int>(substeps);
 }

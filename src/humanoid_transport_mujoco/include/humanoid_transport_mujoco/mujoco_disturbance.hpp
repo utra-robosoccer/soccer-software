@@ -5,8 +5,9 @@
 #ifndef HUMANOID_TRANSPORT_MUJOCO__MUJOCO_DISTURBANCE_HPP_
 #define HUMANOID_TRANSPORT_MUJOCO__MUJOCO_DISTURBANCE_HPP_
 
+#include <expected>
+
 #include <array>
-#include <optional>
 #include <string>
 
 struct mjModel_;
@@ -33,9 +34,8 @@ class MujocoDisturbance
 public:
   // --- Non-real-time ---
 
-  /// Resolves the body and validates the config against `model`.
-  /// Returns an error message, or nullopt on success.
-  [[nodiscard]] std::optional<std::string> configure(
+  /// Resolves the body and validates the config against `model`, or says why it is invalid.
+  [[nodiscard]] std::expected<void, std::string> configure(
     const mjModel_ & model, const PushConfig & config);
 
   // --- Real-time ---

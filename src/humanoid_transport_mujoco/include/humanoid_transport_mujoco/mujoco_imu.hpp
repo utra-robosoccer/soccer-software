@@ -7,8 +7,9 @@
 #ifndef HUMANOID_TRANSPORT_MUJOCO__MUJOCO_IMU_HPP_
 #define HUMANOID_TRANSPORT_MUJOCO__MUJOCO_IMU_HPP_
 
+#include <expected>
+
 #include <string>
-#include <variant>
 
 #include "humanoid_transport/batch_types.hpp"
 
@@ -30,7 +31,7 @@ struct ImuSensors
 
 /// The IMU sensors of `model`: all three present, none present (a model without an IMU), or the
 /// reason the model is ambiguous: a partial set, or more than one sensor of a type.
-[[nodiscard]] std::variant<ImuSensors, std::string> find_imu_sensors(const mjModel_ & model);
+[[nodiscard]] std::expected<ImuSensors, std::string> find_imu_sensors(const mjModel_ & model);
 
 /// Copies the IMU reading in `data` (as of its last forward pass) into a valid sample. The
 /// orientation is reordered from MuJoCo's w-x-y-z to REP-103's x-y-z-w. Real-time safe.

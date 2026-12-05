@@ -4,7 +4,6 @@
 #include <gmock/gmock.h>
 
 #include <string>
-#include <variant>
 #include <vector>
 
 #include "humanoid_test_support/manifests.hpp"
@@ -20,8 +19,6 @@ using humanoid::test_support::HoldsValue;
 using humanoid::test_support::joint_manifest;
 using humanoid::test_support::load_model_xml;
 using humanoid::test_support::make_data;
-using humanoid::transport_mujoco::InitialPose;
-using humanoid::transport_mujoco::JointDrives;
 using humanoid::transport_mujoco::map_joint_drives;
 using humanoid::transport_mujoco::resolve_initial_pose;
 using ::testing::HasSubstr;
@@ -55,14 +52,13 @@ TEST(JointDrives, MapsEachJointToItsMitActuator)
   ASSERT_NE(model, nullptr);
   const auto drives = map_joint_drives(*model, joint_manifest({"a"}));
   ASSERT_THAT(drives, HoldsValue());
-  const auto & joints = std::get<JointDrives>(drives).joints;
+  const auto & joints = drives->joints;
   ASSERT_EQ(joints.size(), 1U);
   const int a = mj_name2id(model.get(), mjtObj::mjOBJ_JOINT, "a");
   EXPECT_EQ(joints[0].qpos_adr, model->jnt_qposadr[a]);
   EXPECT_EQ(joints[0].dof_adr, model->jnt_dofadr[a]);
   EXPECT_EQ(joints[0].actuator, 1);
-  EXPECT_EQ(std::get<JointDrives>(drives).root_body,
-      mj_name2id(model.get(), mjtObj::mjOBJ_BODY, "base"));
+  EXPECT_EQ(drives->root_body, mj_name2id(model.get(), mjtObj::mjOBJ_BODY, "base"));
 }
 
 TEST(JointDrives, RejectsAJointTheModelCannotDrive)
@@ -96,7 +92,7 @@ TEST(JointDrives, TheActuatorAppliesTheMitLaw)
   const auto data = make_data(*model);
   const auto drives = map_joint_drives(*model, joint_manifest({"a"}));
   ASSERT_THAT(drives, HoldsValue());
-  const auto drive = std::get<JointDrives>(drives).joints[0];
+  const auto drive = drives->joints[0];
   data->qpos[drive.qpos_adr] = 0.1;
   data->qvel[drive.dof_adr] = -0.2;
 
@@ -121,8 +117,8 @@ TEST(InitialPose, StartsTheNamedJointsAtTheirAngles)
   const std::vector<double> positions{0.5};
   const auto pose = resolve_initial_pose(*model, *data, joints, positions);
   ASSERT_THAT(pose, HoldsValue());
-  ASSERT_EQ(std::get<InitialPose>(pose).size(), 1U);
-  EXPECT_EQ(std::get<InitialPose>(pose)[0].value, 0.5);
+  ASSERT_EQ(pose->size(), 1U);
+  EXPECT_EQ((*pose)[0].value, 0.5);
 }
 
 TEST(InitialPose, RejectsAnInvalidPose)

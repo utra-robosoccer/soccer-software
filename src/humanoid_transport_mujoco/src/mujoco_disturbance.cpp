@@ -4,6 +4,7 @@
 
 #include <mujoco/mujoco.h>
 
+#include <expected>
 #include <format>
 
 #include <cmath>
@@ -12,28 +13,30 @@
 namespace humanoid::transport_mujoco
 {
 
-std::optional<std::string> MujocoDisturbance::configure(
+std::expected<void, std::string> MujocoDisturbance::configure(
   const mjModel_ & model, const PushConfig & config)
 {
   body_id_ = -1;
   if (!(config.force_n >= 0.0) || !std::isfinite(config.force_n)) {
-    return std::format("push force must be finite and >= 0, got {} N", config.force_n);
+    return std::unexpected(
+      std::format("push force must be finite and >= 0, got {} N", config.force_n));
   }
   if (config.force_n == 0.0) {
-    return std::nullopt;  // disabled
+    return {};  // disabled
   }
   if (!(config.duration_s > 0.0) || !(config.start_time_s >= 0.0)) {
-    return std::format(
-      "push window invalid: start={} s, duration={} s", config.start_time_s, config.duration_s);
+    return std::unexpected(
+      std::format(
+        "push window invalid: start={} s, duration={} s", config.start_time_s, config.duration_s));
   }
   const auto & d = config.direction;
   const double norm = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
   if (!(norm > 0.0) || !std::isfinite(norm)) {
-    return std::string{"push direction must be a finite, non-zero vector"};
+    return std::unexpected("push direction must be a finite, non-zero vector");
   }
   const int body_id = mj_name2id(&model, mjtObj::mjOBJ_BODY, config.body.c_str());
   if (body_id < 0) {
-    return std::format("push body '{}' not found in model", config.body);
+    return std::unexpected(std::format("push body '{}' not found in model", config.body));
   }
 
   for (std::size_t k = 0; k < force_n_.size(); ++k) {
@@ -42,7 +45,7 @@ std::optional<std::string> MujocoDisturbance::configure(
   start_time_s_ = config.start_time_s;
   end_time_s_ = config.start_time_s + config.duration_s;
   body_id_ = body_id;
-  return std::nullopt;
+  return {};
 }
 
 void MujocoDisturbance::apply(mjData_ & data) const noexcept

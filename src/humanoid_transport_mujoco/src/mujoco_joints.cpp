@@ -4,6 +4,7 @@
 
 #include <mujoco/mujoco.h>
 
+#include <expected>
 #include <format>
 #include <span>
 
@@ -11,7 +12,6 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <variant>
 #include <vector>
 
 #include "humanoid_transport_mujoco/mujoco_placement.hpp"
@@ -20,7 +20,7 @@ namespace
 {
 
 bool is_hinge_or_slide(const mjModel & model, int joint) noexcept;
-std::variant<int, std::string> find_mit_actuator(const mjModel & model, int joint);
+std::expected<int, std::string> find_mit_actuator(const mjModel & model, int joint);
 void set_gains(mjModel & model, int actuator, double stiffness, double damping) noexcept;
 
 }  // namespace
@@ -52,7 +52,7 @@ transport::JointFeedback JointDrive::feedback(const mjData_ & data) const noexce
   };
 }
 
-std::variant<JointDrives, std::string> map_joint_drives(
+std::expected<JointDrives, std::string> map_joint_drives(
   const mjModel_ & model, const transport::JointManifest & manifest)
 {
   JointDrives drives;
@@ -60,19 +60,20 @@ std::variant<JointDrives, std::string> map_joint_drives(
     const char * name = manifest.joints[i].name.data();
     const int joint = mj_name2id(&model, mjtObj::mjOBJ_JOINT, name);
     if (joint < 0) {
-      return std::format("joint '{}' not found in model", name);
+      return std::unexpected(std::format("joint '{}' not found in model", name));
     }
     if (!is_hinge_or_slide(model, joint)) {
-      return std::format("joint '{}' is not hinge/slide (type={})", name, model.jnt_type[joint]);
+      return std::unexpected(
+        std::format("joint '{}' is not hinge/slide (type={})", name, model.jnt_type[joint]));
     }
     const auto actuator = find_mit_actuator(model, joint);
-    if (const auto * error = std::get_if<std::string>(&actuator)) {
-      return *error;
+    if (!actuator) {
+      return std::unexpected(actuator.error());
     }
     drives.joints.push_back({
         .qpos_adr = model.jnt_qposadr[joint],
         .dof_adr = model.jnt_dofadr[joint],
-        .actuator = std::get<int>(actuator),
+        .actuator = *actuator,
     });
 
     // Joints in two kinematic trees would be two robots.
@@ -80,21 +81,23 @@ std::variant<JointDrives, std::string> map_joint_drives(
     if (i == 0) {
       drives.root_body = root;
     } else if (root != drives.root_body) {
-      return std::format(
-        "joint '{}' is not in the same kinematic tree as '{}'", name,
-        manifest.joints[0].name.data());
+      return std::unexpected(
+        std::format(
+          "joint '{}' is not in the same kinematic tree as '{}'", name,
+          manifest.joints[0].name.data()));
     }
   }
   return drives;
 }
 
-std::variant<InitialPose, std::string> resolve_initial_pose(
+std::expected<InitialPose, std::string> resolve_initial_pose(
   const mjModel_ & model, mjData_ & data, std::span<const std::string> joints,
   std::span<const double> positions)
 {
   if (joints.size() != positions.size()) {
-    return std::format(
-      "initial_pose has {} joints but {} positions", joints.size(), positions.size());
+    return std::unexpected(
+      std::format(
+        "initial_pose has {} joints but {} positions", joints.size(), positions.size()));
   }
   InitialPose pose;
   std::vector<int> held_dofs;
@@ -103,14 +106,15 @@ std::variant<InitialPose, std::string> resolve_initial_pose(
     const double value = positions[i];
     const int joint = mj_name2id(&model, mjtObj::mjOBJ_JOINT, name.c_str());
     if (joint < 0) {
-      return std::format("initial_pose joint '{}' not found in model", name);
+      return std::unexpected(std::format("initial_pose joint '{}' not found in model", name));
     }
     if (!is_hinge_or_slide(model, joint)) {
-      return std::format("initial_pose joint '{}' is not hinge/slide", name);
+      return std::unexpected(std::format("initial_pose joint '{}' is not hinge/slide", name));
     }
     const mjtNum * range = model.jnt_range + 2 * joint;
     if (model.jnt_limited[joint] && (value<range[0] || value> range[1])) {
-      return std::format("initial_pose angle {} for '{}' is outside its range", value, name);
+      return std::unexpected(
+        std::format("initial_pose angle {} for '{}' is outside its range", value, name));
     }
     pose.push_back({.qpos_adr = model.jnt_qposadr[joint], .value = value});
     held_dofs.push_back(model.jnt_dofadr[joint]);
@@ -119,8 +123,8 @@ std::variant<InitialPose, std::string> resolve_initial_pose(
   // A linkage's input and coupler are not commanded joints, so the pose leaves them at the zero
   // pose; left open, the closure would snap the loop shut on the first step.
   reset_to(model, data, pose);
-  if (const auto error = close_equality_constraints(model, data, held_dofs)) {
-    return *error;
+  if (const auto closed = close_equality_constraints(model, data, held_dofs); !closed) {
+    return std::unexpected(closed.error());
   }
   for (int j = 0; j < model.njnt; ++j) {
     const int adr = model.jnt_qposadr[j];
@@ -154,7 +158,7 @@ bool is_hinge_or_slide(const mjModel & model, int joint) noexcept
 
 // Found by what it drives, not by name: the generated actuator, force = ctrl + b0 + b1 q + b2 qdot,
 // on the joint itself (gear 1), with no activation state.
-std::variant<int, std::string> find_mit_actuator(const mjModel & model, int joint)
+std::expected<int, std::string> find_mit_actuator(const mjModel & model, int joint)
 {
   const char * name = mj_id2name(&model, mjtObj::mjOBJ_JOINT, joint);
   std::optional<int> found;
@@ -163,7 +167,7 @@ std::variant<int, std::string> find_mit_actuator(const mjModel & model, int join
       continue;
     }
     if (found) {
-      return std::format("joint '{}' is driven by more than one actuator", name);
+      return std::unexpected(std::format("joint '{}' is driven by more than one actuator", name));
     }
     const mjtNum gain = model.actuator_gainprm[a * mjNGAIN];
     const mjtNum gear = model.actuator_gear[a * 6];
@@ -172,15 +176,16 @@ std::variant<int, std::string> find_mit_actuator(const mjModel & model, int join
       model.actuator_dyntype[a] != mjtDyn::mjDYN_NONE || gear != 1.0 ||
       model.actuator_ctrllimited[a])
     {
-      return std::format(
-        "actuator on joint '{}' is not an MIT actuator (fixed gain 1, affine bias, no dynamics, "
-        "gear 1, no ctrlrange); regenerate the MJCF with model/generators", name);
+      return std::unexpected(
+        std::format(
+          "actuator on joint '{}' is not an MIT actuator (fixed gain 1, affine bias, no dynamics, "
+          "gear 1, no ctrlrange); regenerate the MJCF with model/generators", name));
     }
     found = a;
   }
   if (!found) {
-    return std::format(
-      "joint '{}' has no actuator; regenerate the MJCF with model/generators", name);
+    return std::unexpected(
+      std::format("joint '{}' has no actuator; regenerate the MJCF with model/generators", name));
   }
   return *found;
 }
