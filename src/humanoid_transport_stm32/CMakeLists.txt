@@ -28,7 +28,7 @@ add_library(${PROJECT_NAME} SHARED
   src/stm32_serial_transport.cpp
   src/wire_protocol.cpp
 )
-target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_20)
+target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_23)
 # generated/ holds the wire code vendored from a pinned soccer-firmware tag
 # (generated/vendor.sh + FIRMWARE_PIN). wire_protocol.hpp includes it as
 # "robot_wire_gen.hpp"; it is installed flat into the package include root so the

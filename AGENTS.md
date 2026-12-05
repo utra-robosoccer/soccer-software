@@ -1,6 +1,6 @@
 # Agent and contributor instructions
 
-ROS 2 Jazzy (C++20) software for a RoboCup humanoid. Read
+ROS 2 Jazzy (C++23) software for a RoboCup humanoid. Read
 [docs/standards/CPP_GUIDELINES.md](docs/standards/CPP_GUIDELINES.md) before changing C++. It holds
 the rules below with their reasons. Architecture decisions are cited as ADR-xxx and live in the
 project's research-docs repository.

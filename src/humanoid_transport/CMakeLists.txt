@@ -8,7 +8,7 @@ humanoid_set_compiler_options()
 # QL1: interface only. This package has no source files and links nothing, by design.
 # It defines the seam that ADR-001 forbids any bus concept from crossing.
 add_library(${PROJECT_NAME} INTERFACE)
-target_compile_features(${PROJECT_NAME} INTERFACE cxx_std_20)
+target_compile_features(${PROJECT_NAME} INTERFACE cxx_std_23)
 target_include_directories(${PROJECT_NAME} INTERFACE
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
   "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>")
