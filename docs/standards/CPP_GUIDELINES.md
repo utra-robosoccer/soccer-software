@@ -14,7 +14,7 @@ why it exists.
 |---|---|---|
 | Formatting (2 spaces, 100 cols) | `ament_uncrustify` (`ament_code_style_0_78.cfg`) | `colcon test`; fix with `ament_uncrustify --reformat <files>` |
 | Lint, include order | `ament_cpplint`, `ament_cppcheck` | `colcon test` |
-| C++20, warnings as errors, `override` on every override | `humanoid_set_compiler_options()` from `humanoid_cmake`, called by every C++ package | `colcon build` |
+| C++23, warnings as errors, `override` on every override | `humanoid_set_compiler_options()` from `humanoid_cmake`, called by every C++ package | `colcon build` |
 | Generated model artifacts | regenerate-and-diff | `python3 -m model.generators.cli check` |
 | Commit messages | [.github/git-commit-instructions.md](../../.github/git-commit-instructions.md) | review |
 

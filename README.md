@@ -1,6 +1,6 @@
 # soccer-software
 
-ROS 2 Jazzy (C++20) software for the UTRA RoboSoccer humanoid: the real-time actuator stack, a
+ROS 2 Jazzy (C++23) software for the UTRA RoboSoccer humanoid: the real-time actuator stack, a
 MuJoCo software-in-the-loop (SIL) simulation, and the robot model generators.
 
 | Path | What it is |
