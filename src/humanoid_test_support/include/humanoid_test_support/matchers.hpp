@@ -15,31 +15,15 @@
 #include <gmock/gmock.h>
 
 #include <string>
-#include <variant>
 
 namespace humanoid::test_support
 {
 
-namespace detail
-{
-
-template<typename Result>
-const std::string * error_of(const Result & result)
-{
-  if constexpr (requires {result.error();}) {
-    return result.has_value() ? nullptr : &result.error();
-  } else {
-    return std::get_if<std::string>(&result);
-  }
-}
-
-}  // namespace detail
-
 /// The result holds a value, not an error.
 MATCHER(HoldsValue, negation ? "holds an error" : "holds a value, not an error")
 {
-  if (const auto * error = detail::error_of(arg)) {
-    *result_listener << "holds the error \"" << *error << "\"";
+  if (!arg.has_value()) {
+    *result_listener << "holds the error \"" << arg.error() << "\"";
     return false;
   }
   return true;
@@ -51,13 +35,12 @@ MATCHER_P(
   std::string(negation ? "does not hold" : "holds") + " an error that " +
   ::testing::DescribeMatcher<std::string>(matcher))
 {
-  const auto * error = detail::error_of(arg);
-  if (error == nullptr) {
+  if (arg.has_value()) {
     *result_listener << "holds a value, not an error";
     return false;
   }
-  *result_listener << "holds the error \"" << *error << "\"";
-  return ::testing::ExplainMatchResult(matcher, *error, result_listener);
+  *result_listener << "holds the error \"" << arg.error() << "\"";
+  return ::testing::ExplainMatchResult(matcher, arg.error(), result_listener);
 }
 
 }  // namespace humanoid::test_support

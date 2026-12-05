@@ -43,10 +43,10 @@ constexpr std::array<std::pair<std::string_view, int FourBarParameters::*>, 3> k
 static_assert(kRealParams.size() + kSignParams.size() == kFourBarParams.size());
 
 std::optional<std::size_t> index_of(const std::vector<std::string> & names, std::string_view name);
-std::expected<FourBarParameters, std::string> four_bar_parameters(
+[[nodiscard]] std::expected<FourBarParameters, std::string> four_bar_parameters(
   const hardware_interface::TransmissionInfo & transmission);
 template<typename T>
-std::expected<T, std::string> parse_number(
+[[nodiscard]] std::expected<T, std::string> parse_number(
   const hardware_interface::TransmissionInfo & transmission, std::string_view name);
 }  // namespace
 

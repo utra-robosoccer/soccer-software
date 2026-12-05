@@ -32,7 +32,7 @@ namespace
 bool fail(std::string_view message);
 template<typename T>
 std::optional<T> value_or_fail(std::expected<T, std::string> result);
-std::expected<int, std::string> substeps_per_period(double timestep);
+[[nodiscard]] std::expected<int, std::string> substeps_per_period(double timestep);
 
 }  // namespace
 
