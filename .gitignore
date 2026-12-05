@@ -3,5 +3,6 @@ install
 log
 
 .claude
-.vscode/BROWSE.VC.DB*
-*__pycache__
+.vscode/*.[Dd][Bb]*
+
+__pycache__/
