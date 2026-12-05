@@ -46,7 +46,7 @@ wire::RobotTelemetry telemetry_of(const std::vector<ChainSpec> & chains)
 
 WiringLayout layout_of(const std::vector<JointWiring> & joints)
 {
-  return std::get<WiringLayout>(make_layout(joints));
+  return make_layout(joints).value();
 }
 
 // ---------------------------------------------------------------------------

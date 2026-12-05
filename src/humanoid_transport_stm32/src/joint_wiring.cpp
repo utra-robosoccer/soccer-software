@@ -2,6 +2,7 @@
 
 #include "humanoid_transport_stm32/joint_wiring.hpp"
 
+#include <expected>
 #include <format>
 #include <numbers>
 
@@ -37,14 +38,16 @@ std::string label(std::span<const std::string> names, std::size_t index);
 
 }  // namespace
 
-LayoutOrError make_layout(std::span<const JointWiring> joints, std::span<const std::string> names)
+std::expected<WiringLayout, std::string> make_layout(
+  std::span<const JointWiring> joints, std::span<const std::string> names)
 {
   if (joints.empty()) {
-    return std::string{"no joints are wired"};
+    return std::unexpected("no joints are wired");
   }
   if (joints.size() > wire::kMaxMotors) {
-    return std::format(
-      "{} joints are wired but the wire carries at most {}", joints.size(), wire::kMaxMotors);
+    return std::unexpected(
+      std::format(
+        "{} joints are wired but the wire carries at most {}", joints.size(), wire::kMaxMotors));
   }
 
   WiringLayout layout;
@@ -57,26 +60,31 @@ LayoutOrError make_layout(std::span<const JointWiring> joints, std::span<const s
   for (std::size_t i = 0; i < joints.size(); ++i) {
     const JointWiring & w = joints[i];
     if (w.chain >= wire::kMaxChains) {
-      return std::format(
-        "{}: chain {} is beyond the wire maximum of {} chains", label(names, i), w.chain,
-        wire::kMaxChains);
+      return std::unexpected(
+        std::format(
+          "{}: chain {} is beyond the wire maximum of {} chains", label(names, i), w.chain,
+          wire::kMaxChains));
     }
     if (w.motor >= wire::kMaxMotorsPerChain) {
-      return std::format(
-        "{}: motor {} is beyond the wire maximum of {} motors per chain", label(names, i), w.motor,
-        wire::kMaxMotorsPerChain);
+      return std::unexpected(
+        std::format(
+          "{}: motor {} is beyond the wire maximum of {} motors per chain", label(names, i),
+          w.motor, wire::kMaxMotorsPerChain));
     }
     if (w.direction_sign != 1 && w.direction_sign != -1) {
-      return std::format(
-        "{}: direction_sign must be 1 or -1, got {}", label(names, i), w.direction_sign);
+      return std::unexpected(
+        std::format(
+          "{}: direction_sign must be 1 or -1, got {}", label(names, i), w.direction_sign));
     }
     if (!std::isfinite(w.zero_offset_rad)) {
-      return std::format("{}: zero_offset_rad is not set or not finite", label(names, i));
+      return std::unexpected(
+        std::format("{}: zero_offset_rad is not set or not finite", label(names, i)));
     }
     if (taken[w.chain][w.motor]) {
-      return std::format(
-        "{}: chain {} motor {} is already wired to another joint", label(names, i), w.chain,
-        w.motor);
+      return std::unexpected(
+        std::format(
+          "{}: chain {} motor {} is already wired to another joint", label(names, i), w.chain,
+          w.motor));
     }
     taken[w.chain][w.motor] = true;
     slots[w.chain] = std::max(slots[w.chain], static_cast<std::uint8_t>(w.motor + 1U));

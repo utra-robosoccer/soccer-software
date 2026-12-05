@@ -8,6 +8,7 @@
 #include <termios.h>
 #include <unistd.h>
 
+#include <expected>
 #include <format>
 
 #include <cerrno>
@@ -32,11 +33,11 @@ void UniqueFd::reset(int fd) noexcept
   fd_ = fd;
 }
 
-std::optional<std::string> SerialPort::open(const std::string & device)
+std::expected<void, std::string> SerialPort::open(const std::string & device)
 {
   fd_.reset(::open(device.c_str(), O_RDWR | O_NOCTTY | O_NONBLOCK | O_CLOEXEC));
   if (!fd_.valid()) {
-    return std::format("cannot open '{}': {}", device, std::strerror(errno));
+    return std::unexpected(std::format("cannot open '{}': {}", device, std::strerror(errno)));
   }
 
   // Exclusive, so ModemManager or a second process cannot open the port and inject bytes that
@@ -45,14 +46,14 @@ std::optional<std::string> SerialPort::open(const std::string & device)
     const auto error = std::format("cannot take '{}' exclusively: {}", device,
         std::strerror(errno));
     fd_.reset();
-    return error;
+    return std::unexpected(error);
   }
 
   termios tty{};
   if (::tcgetattr(fd_.get(), &tty) != 0) {
     const auto error = std::format("'{}' is not a serial device: {}", device, std::strerror(errno));
     fd_.reset();
-    return error;
+    return std::unexpected(error);
   }
   ::cfmakeraw(&tty);
   // VMIN 1: a read returns as soon as one byte is waiting, and with O_NONBLOCK fails with EAGAIN
@@ -65,11 +66,11 @@ std::optional<std::string> SerialPort::open(const std::string & device)
   if (::tcsetattr(fd_.get(), TCSANOW, &tty) != 0) {
     const auto error = std::format("cannot configure '{}': {}", device, std::strerror(errno));
     fd_.reset();
-    return error;
+    return std::unexpected(error);
   }
 
   ::tcflush(fd_.get(), TCIOFLUSH);
-  return std::nullopt;
+  return {};
 }
 
 void SerialPort::close() noexcept

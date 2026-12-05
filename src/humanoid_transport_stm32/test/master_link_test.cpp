@@ -2,7 +2,7 @@
 // The serial link against a fake master on a pseudo-terminal: framing, resynchronisation,
 // duplicate and reset detection, and bounded waits.
 
-#include <gtest/gtest.h>
+#include <gmock/gmock.h>
 
 #include <array>
 #include <chrono>
@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "fake_master.hpp"
+#include "humanoid_test_support/matchers.hpp"
 #include "humanoid_transport_stm32/master_link.hpp"
 #include "humanoid_transport_stm32/wire_protocol.hpp"
 
@@ -20,6 +21,8 @@ namespace
 {
 
 using namespace std::chrono_literals;  // NOLINT(build/namespaces)
+using humanoid::test_support::HoldsError;
+using humanoid::test_support::HoldsValue;
 using humanoid::transport_stm32::MasterLink;
 using humanoid::transport_stm32::WriteStatus;
 using humanoid::transport_stm32::testing::FakeMaster;
@@ -53,7 +56,7 @@ protected:
 
 TEST_F(MasterLinkTest, OpensAndReceivesStatusAndTelemetry)
 {
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
 
   const auto status = link.wait_for_status(1s);
   ASSERT_TRUE(status.has_value());
@@ -72,20 +75,19 @@ TEST_F(MasterLinkTest, OpensAndReceivesStatusAndTelemetry)
 
 TEST_F(MasterLinkTest, ReportsADeviceThatCannotBeOpened)
 {
-  const auto error = link.open("/dev/definitely-not-a-serial-port");
-  ASSERT_TRUE(error.has_value());
-  EXPECT_NE(error->find("cannot open"), std::string::npos);
+  EXPECT_THAT(
+    link.open("/dev/definitely-not-a-serial-port"),
+    HoldsError(::testing::HasSubstr("cannot open")));
 }
 
 TEST_F(MasterLinkTest, ReportsAFileThatIsNotASerialDevice)
 {
-  const auto error = link.open("/dev/null");
-  ASSERT_TRUE(error.has_value());
+  EXPECT_THAT(link.open("/dev/null"), HoldsError(::testing::_));
 }
 
 TEST_F(MasterLinkTest, DeliversACommandFrameToTheMaster)
 {
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
   ASSERT_TRUE(link.wait_for_frame(0, 1s).has_value());
 
   wire::CmdRobot command{};
@@ -117,7 +119,7 @@ TEST_F(MasterLinkTest, DeliversACommandFrameToTheMaster)
 
 TEST_F(MasterLinkTest, WaitForNewerReturnsEachFrameInOrder)
 {
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
   auto frame = link.wait_for_frame(0, 1s);
   ASSERT_TRUE(frame.has_value());
 
@@ -132,7 +134,7 @@ TEST_F(MasterLinkTest, WaitForNewerReturnsEachFrameInOrder)
 
 TEST_F(MasterLinkTest, WaitForNewerReturnsAtTheDeadlineWhenTheMasterIsSilent)
 {
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
   auto frame = link.wait_for_frame(0, 1s);
   ASSERT_TRUE(frame.has_value());
   fake->set_silent(true);
@@ -152,7 +154,7 @@ TEST_F(MasterLinkTest, WaitForNewerReturnsAtTheDeadlineWhenTheMasterIsSilent)
 
 TEST_F(MasterLinkTest, ResynchronisesAfterGarbageAndCountsIt)
 {
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
   ASSERT_TRUE(wait_frames(3));
 
   fake->inject_bytes({0x00, 0x13, 0x37, 0xFF, 0x08, 0x00, 0x01});
@@ -164,7 +166,7 @@ TEST_F(MasterLinkTest, ResynchronisesAfterGarbageAndCountsIt)
 
 TEST_F(MasterLinkTest, ACorruptedFrameIsDroppedAndTheNextOneArrives)
 {
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
   ASSERT_TRUE(wait_frames(3));
 
   fake->corrupt_next_telemetry();
@@ -177,7 +179,7 @@ TEST_F(MasterLinkTest, ACorruptedFrameIsDroppedAndTheNextOneArrives)
 
 TEST_F(MasterLinkTest, ADuplicateFrameIsCountedAndNotPublishedAgain)
 {
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
   ASSERT_TRUE(wait_frames(3));
 
   fake->repeat_last_telemetry();
@@ -189,7 +191,7 @@ TEST_F(MasterLinkTest, ADuplicateFrameIsCountedAndNotPublishedAgain)
 
 TEST_F(MasterLinkTest, ARestartedMasterIsDetectedFromItsCycleCounterRunningBackwards)
 {
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
   ASSERT_TRUE(wait_frames(20));
   EXPECT_FALSE(link.master_reset_seen());
 
@@ -210,7 +212,7 @@ TEST_F(MasterLinkTest, ReportsTheVersionOfAMasterOnAnotherProtocol)
   fake = std::make_unique<FakeMaster>(config);
   fake->start();
 
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
   EXPECT_FALSE(link.wait_for_status(300ms).has_value());
   EXPECT_EQ(link.foreign_version(), 7);
   EXPECT_GE(link.counters().framing_errors, 1U);
@@ -218,7 +220,7 @@ TEST_F(MasterLinkTest, ReportsTheVersionOfAMasterOnAnotherProtocol)
 
 TEST_F(MasterLinkTest, ReportsAnUnpluggedDevice)
 {
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
   ASSERT_TRUE(wait_frames(3));
 
   fake->unplug();
@@ -241,14 +243,14 @@ TEST_F(MasterLinkTest, ReportsAnUnpluggedDevice)
 
 TEST_F(MasterLinkTest, CloseStopsTheReaderPromptlyAndAllowsReopening)
 {
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
   ASSERT_TRUE(wait_frames(3));
 
   const auto start = std::chrono::steady_clock::now();
   link.close();
   EXPECT_LT(std::chrono::steady_clock::now() - start, 200ms);
 
-  ASSERT_FALSE(link.open(fake->device()).has_value());
+  ASSERT_THAT(link.open(fake->device()), HoldsValue());
   EXPECT_TRUE(link.wait_for_frame(0, 1s).has_value());
 }
 

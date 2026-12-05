@@ -6,6 +6,7 @@
 #include <sys/eventfd.h>
 #include <unistd.h>
 
+#include <expected>
 #include <format>
 
 #include <array>
@@ -35,17 +36,17 @@ MasterLink::~MasterLink()
 // Non-real-time
 // ===========================================================================
 
-std::optional<std::string> MasterLink::open(const std::string & device)
+std::expected<void, std::string> MasterLink::open(const std::string & device)
 {
   close();
 
   frame_wake_.reset(::eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC));
   stop_wake_.reset(::eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC));
   if (!frame_wake_.valid() || !stop_wake_.valid()) {
-    return std::format("cannot create an eventfd: {}", std::strerror(errno));
+    return std::unexpected(std::format("cannot create an eventfd: {}", std::strerror(errno)));
   }
-  if (auto error = port_.open(device)) {
-    return error;
+  if (auto opened = port_.open(device); !opened) {
+    return opened;
   }
 
   // Nothing else is running yet, so this thread may act as the buffer's consumer.
@@ -66,7 +67,7 @@ std::optional<std::string> MasterLink::open(const std::string & device)
   foreign_version_.store(0, std::memory_order_relaxed);
 
   reader_ = std::thread([this] {run();});
-  return std::nullopt;
+  return {};
 }
 
 void MasterLink::close() noexcept

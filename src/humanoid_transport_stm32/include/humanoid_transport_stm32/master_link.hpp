@@ -11,6 +11,7 @@
 #ifndef HUMANOID_TRANSPORT_STM32__MASTER_LINK_HPP_
 #define HUMANOID_TRANSPORT_STM32__MASTER_LINK_HPP_
 
+#include <expected>
 #include <span>
 
 #include <atomic>
@@ -51,8 +52,8 @@ public:
 
   // --- Non-real-time ---
 
-  /// Opens `device` and starts the reader thread. Returns the error, or nothing.
-  [[nodiscard]] std::optional<std::string> open(const std::string & device);
+  /// Opens `device` and starts the reader thread.
+  [[nodiscard]] std::expected<void, std::string> open(const std::string & device);
 
   /// Stops the reader thread and closes the port. Safe to call twice.
   void close() noexcept;

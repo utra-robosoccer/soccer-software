@@ -3,6 +3,7 @@
 
 #include <gmock/gmock.h>
 
+#include <expected>
 #include <numbers>
 
 #include <cmath>
@@ -31,7 +32,10 @@ using ::testing::Optional;
 constexpr JointWiring kMirrored{.direction_sign = -1, .zero_offset_rad = 0.5};
 
 /// make_layout() of a braced list, which a std::span cannot be built from.
-LayoutOrError layout(const std::vector<JointWiring> & joints) {return make_layout(joints);}
+std::expected<WiringLayout, std::string> layout(const std::vector<JointWiring> & joints)
+{
+  return make_layout(joints);
+}
 
 // An envelope well inside every wire range.
 JointEnvelope modest_envelope()
@@ -104,7 +108,7 @@ TEST(JointWiringLayout, DerivesTheCommandSlotsPerChainInAscendingChainOrder)
     {.chain = 2, .motor = 0}};
   const auto result = make_layout(joints);
   ASSERT_THAT(result, HoldsValue());
-  const auto & layout = std::get<WiringLayout>(result);
+  const auto & layout = *result;
 
   EXPECT_EQ(layout.joint_count, 4);
   EXPECT_EQ(layout.joints[0].chain, 2);  // manifest order is preserved
@@ -125,7 +129,7 @@ TEST(JointWiringLayout, AcceptsTheWholeWire)
   }
   const auto result = make_layout(joints);
   ASSERT_THAT(result, HoldsValue());
-  EXPECT_EQ(std::get<WiringLayout>(result).joint_count, wire::kMaxMotors);
+  EXPECT_EQ(result->joint_count, wire::kMaxMotors);
 }
 
 TEST(JointWiringLayout, RejectsWhatTheWireCannotAddress)
