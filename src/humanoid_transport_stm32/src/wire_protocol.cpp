@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 namespace humanoid::transport_stm32::wire
 {
@@ -104,7 +105,7 @@ EncodedCommand encode_command(
     std::abs(static_cast<double>(setpoint.position_rad)) <= std::numbers::pi;
 
   EncodedCommand encoded{};
-  encoded.command.drive_req = static_cast<std::uint8_t>(request);
+  encoded.command.drive_req = std::to_underlying(request);
   encoded.command.pos = pos.raw;
   encoded.command.vel = vel.raw;
   encoded.command.kp = kp.raw;
@@ -131,10 +132,10 @@ std::optional<std::size_t> build_frame(
   }
 
   MsgHeader header{};
-  header.type = static_cast<std::uint16_t>(type);
+  header.type = std::to_underlying(type);
   header.seq = seq;
-  header.src = static_cast<std::uint8_t>(src);
-  header.dst = static_cast<std::uint8_t>(dst);
+  header.src = std::to_underlying(src);
+  header.dst = std::to_underlying(dst);
   header.ts_ms = ts_ms;
   header.len = static_cast<std::uint16_t>(payload.size());
   header.ver_flags = kProtocolVersion;

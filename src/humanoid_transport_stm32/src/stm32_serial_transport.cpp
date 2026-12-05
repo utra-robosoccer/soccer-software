@@ -208,8 +208,8 @@ transport::ExchangeResult Stm32SerialTransport::exchange(
   // A reset master, a host-death trip, or a slave failing the version gate (PROTO_MISMATCH) are
   // robot-wide hardware faults.
   if (link_.master_reset_seen() ||
-    frame->robot.robot_state == static_cast<std::uint8_t>(wire::RobotState::ROBOT_HOST_LOST) ||
-    frame->robot.robot_state == static_cast<std::uint8_t>(wire::RobotState::ROBOT_PROTO_MISMATCH))
+    frame->robot.robot_state == std::to_underlying(wire::RobotState::ROBOT_HOST_LOST) ||
+    frame->robot.robot_state == std::to_underlying(wire::RobotState::ROBOT_PROTO_MISMATCH))
   {
     result.error = transport::TransportError::kHardwareFault;
     return result;
@@ -236,8 +236,8 @@ transport::ExchangeResult Stm32SerialTransport::exchange(
     // so it is exempt (it is intentionally DISABLED and out of the availability mask).
     if (!is_isolated) {
       const bool dead = !motor ||
-        motor->drive_state == static_cast<std::uint8_t>(wire::DriveState::DRV_FAULT) ||
-        motor->drive_state == static_cast<std::uint8_t>(wire::DriveState::DRV_ABSENT);
+        motor->drive_state == std::to_underlying(wire::DriveState::DRV_FAULT) ||
+        motor->drive_state == std::to_underlying(wire::DriveState::DRV_ABSENT);
       if (dead) {
         result.error = transport::TransportError::kHardwareFault;
         return result;
@@ -498,9 +498,7 @@ bool Stm32SerialTransport::check_master(const Parameters & parameters)
 
 bool Stm32SerialTransport::frame_health(const TelemetryFrame & frame, std::string & why) const
 {
-  if (frame.robot.robot_state ==
-    static_cast<std::uint8_t>(wire::RobotState::ROBOT_PROTO_MISMATCH))
-  {
+  if (frame.robot.robot_state == std::to_underlying(wire::RobotState::ROBOT_PROTO_MISMATCH)) {
     why = "a slave fails the version gate (robot_state PROTO_MISMATCH); reflash the mismatched "
       "slave";
     return false;
@@ -515,11 +513,11 @@ bool Stm32SerialTransport::frame_health(const TelemetryFrame & frame, std::strin
         break;
       }
     }
-    if (!link || *link != static_cast<std::uint8_t>(wire::ChainLink::CHAIN_LINK_ALIVE)) {
+    if (!link || *link != std::to_underlying(wire::ChainLink::CHAIN_LINK_ALIVE)) {
       why = std::format(
         "chain {} link is {}; is that slave powered and on the SPI bus?", chain.chain_id,
         wire::chain_link_name(link.value_or(
-          static_cast<std::uint8_t>(wire::ChainLink::CHAIN_LINK_LOST))));
+          std::to_underlying(wire::ChainLink::CHAIN_LINK_LOST))));
       return false;
     }
     const auto motors = chain_motor_count(frame.robot, chain.chain_id);
@@ -600,7 +598,7 @@ bool Stm32SerialTransport::capture_hold(MonotonicStamp give_up)
       const JointWiring & wiring = layout_.joints[j];
       const auto motor = find_motor(frame->robot, wiring.chain, wiring.motor);
       if (!motor ||
-        motor->drive_state != static_cast<std::uint8_t>(wire::DriveState::DRV_DISABLED) ||
+        motor->drive_state != std::to_underlying(wire::DriveState::DRV_DISABLED) ||
         !reports_within(*motor, feedback_max_age_))
       {
         all_ready = false;
@@ -663,7 +661,7 @@ bool Stm32SerialTransport::run_activation_step(
           const JointWiring & wiring = layout_.joints[verdict.joint];
           const auto motor = find_motor(frame->robot, wiring.chain, wiring.motor);
           const bool wound =
-            motor && motor->drive_fault == static_cast<std::uint8_t>(wire::DriveFault::DRVF_WOUND);
+            motor && motor->drive_fault == std::to_underlying(wire::DriveFault::DRVF_WOUND);
           return fail(std::format(
               "joint '{}' failed while {}: its motor is faulted (cause {}){}",
               joint_name(verdict.joint), step,
@@ -727,7 +725,7 @@ std::optional<std::uint8_t> Stm32SerialTransport::release_motors(
       const JointWiring & wiring = layout_.joints[j];
       const auto motor = find_motor(frame->robot, wiring.chain, wiring.motor);
       if (!motor ||
-        motor->drive_state != static_cast<std::uint8_t>(wire::DriveState::DRV_DISABLED))
+        motor->drive_state != std::to_underlying(wire::DriveState::DRV_DISABLED))
       {
         all_idle = false;
         unconfirmed = j;
@@ -754,7 +752,7 @@ bool Stm32SerialTransport::send_phase_frame(Phase phase, std::uint16_t cycle_id)
       // TODO(SSOT): those gains are the firmware's default_kp/default_kd (model ->
       // firmware_config.yaml); when the robot-model SSOT work lands they should be named hold gains
       // and derived per joint, and this USE_CONFIG_GAINS flag revisited.
-      slot.drive_req = static_cast<std::uint8_t>(request.request);
+      slot.drive_req = std::to_underlying(request.request);
       slot.pos = hold_pos_[j];
       slot.vel = 0;
       slot.kp = 0;
@@ -851,7 +849,7 @@ humanoid::transport_stm32::wire::CmdMotor plain_request(
 {
   namespace wire = humanoid::transport_stm32::wire;
   wire::CmdMotor motor{};
-  motor.drive_req = static_cast<std::uint8_t>(request.request);
+  motor.drive_req = std::to_underlying(request.request);
   motor.flags = 0U;
   if (request.use_config_gains) {
     motor.flags = static_cast<std::uint8_t>(motor.flags | wire::kCmdFlagUseConfigGains);

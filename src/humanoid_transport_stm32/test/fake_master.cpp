@@ -36,27 +36,27 @@ constexpr std::uint32_t kWireAgeSaturationMs = 255;
 // are left alone. Hand-emulated here because it is master logic, not the vendored drive SM.
 std::uint8_t gate_filter_req(std::uint8_t drive_req, std::uint8_t drive_state) noexcept
 {
-  if (drive_req != static_cast<std::uint8_t>(wire::DriveReq::DRV_REQ_ENABLE)) {
+  if (drive_req != std::to_underlying(wire::DriveReq::DRV_REQ_ENABLE)) {
     return drive_req;
   }
   const bool armed =
-    drive_state == static_cast<std::uint8_t>(wire::DriveState::DRV_ENABLING) ||
-    drive_state == static_cast<std::uint8_t>(wire::DriveState::DRV_ENABLED) ||
-    drive_state == static_cast<std::uint8_t>(wire::DriveState::DRV_STOPPING);
-  return armed ? drive_req : static_cast<std::uint8_t>(wire::DriveReq::DRV_REQ_DISABLE);
+    drive_state == std::to_underlying(wire::DriveState::DRV_ENABLING) ||
+    drive_state == std::to_underlying(wire::DriveState::DRV_ENABLED) ||
+    drive_state == std::to_underlying(wire::DriveState::DRV_STOPPING);
+  return armed ? drive_req : std::to_underlying(wire::DriveReq::DRV_REQ_DISABLE);
 }
 
-constexpr std::uint8_t kReqDisable = static_cast<std::uint8_t>(wire::DriveReq::DRV_REQ_DISABLE);
-constexpr std::uint8_t kReqEnable = static_cast<std::uint8_t>(wire::DriveReq::DRV_REQ_ENABLE);
-constexpr std::uint8_t kReqStop = static_cast<std::uint8_t>(wire::DriveReq::DRV_REQ_STOP);
-constexpr std::uint8_t kReqReset = static_cast<std::uint8_t>(wire::DriveReq::DRV_REQ_RESET);
+constexpr std::uint8_t kReqDisable = std::to_underlying(wire::DriveReq::DRV_REQ_DISABLE);
+constexpr std::uint8_t kReqEnable = std::to_underlying(wire::DriveReq::DRV_REQ_ENABLE);
+constexpr std::uint8_t kReqStop = std::to_underlying(wire::DriveReq::DRV_REQ_STOP);
+constexpr std::uint8_t kReqReset = std::to_underlying(wire::DriveReq::DRV_REQ_RESET);
 
-constexpr std::uint8_t kStEnabling = static_cast<std::uint8_t>(wire::DriveState::DRV_ENABLING);
-constexpr std::uint8_t kStEnabled = static_cast<std::uint8_t>(wire::DriveState::DRV_ENABLED);
-constexpr std::uint8_t kStStopping = static_cast<std::uint8_t>(wire::DriveState::DRV_STOPPING);
-constexpr std::uint8_t kStClearing = static_cast<std::uint8_t>(wire::DriveState::DRV_CLEARING);
-constexpr std::uint8_t kStDisabled = static_cast<std::uint8_t>(wire::DriveState::DRV_DISABLED);
-constexpr std::uint8_t kStAbsent = static_cast<std::uint8_t>(wire::DriveState::DRV_ABSENT);
+constexpr std::uint8_t kStEnabling = std::to_underlying(wire::DriveState::DRV_ENABLING);
+constexpr std::uint8_t kStEnabled = std::to_underlying(wire::DriveState::DRV_ENABLED);
+constexpr std::uint8_t kStStopping = std::to_underlying(wire::DriveState::DRV_STOPPING);
+constexpr std::uint8_t kStClearing = std::to_underlying(wire::DriveState::DRV_CLEARING);
+constexpr std::uint8_t kStDisabled = std::to_underlying(wire::DriveState::DRV_DISABLED);
+constexpr std::uint8_t kStAbsent = std::to_underlying(wire::DriveState::DRV_ABSENT);
 
 bool is_armed_state(std::uint8_t state) noexcept
 {
@@ -281,17 +281,17 @@ void FakeMaster::force_fault(std::uint8_t chain, std::uint8_t motor, wire::Drive
   // Route through the firmware's fault reaction so the state transition (ramp vs immediate) is the
   // real one, not an assumption.
   const auto d = fw::on_fault(
-    m.drive_state, static_cast<std::uint8_t>(fault),
+    m.drive_state, std::to_underlying(fault),
     static_cast<std::uint8_t>(m.drive_fault !=
-    static_cast<std::uint8_t>(wire::DriveFault::DRVF_NONE)));
-  if (d.latch_fault != static_cast<std::uint8_t>(wire::DriveFault::DRVF_NONE)) {
+    std::to_underlying(wire::DriveFault::DRVF_NONE)));
+  if (d.latch_fault != std::to_underlying(wire::DriveFault::DRVF_NONE)) {
     latch_fault(m, d.latch_fault);
   }
   if (d.begin_stop) {
     m.state_ms = 0;
   }
-  if (static_cast<std::uint8_t>(fault) ==
-    static_cast<std::uint8_t>(wire::DriveFault::DRVF_MOTOR_REPORTED))
+  if (std::to_underlying(fault) ==
+    std::to_underlying(wire::DriveFault::DRVF_MOTOR_REPORTED))
   {
     m.motor_fault = 0x20;  // a vendor fault bit, so a subsequent CLEARING reads dirty
   }
@@ -332,7 +332,7 @@ void FakeMaster::set_discovering(std::uint8_t chain, std::uint8_t motor, bool di
   auto & m = motor_at(chain, motor);
   // DISCOVERING is not advanced by drive_sm_on_tick (a boot state the discovery routine owns), so
   // it stays put until cleared -- exactly a slave still coming up.
-  m.drive_state = static_cast<std::uint8_t>(
+  m.drive_state = std::to_underlying(
     discovering ? wire::DriveState::DRV_DISCOVERING : wire::DriveState::DRV_DISABLED);
 }
 
@@ -477,15 +477,15 @@ void FakeMaster::apply_requests()
 void FakeMaster::apply_request(Chain & /*chain*/, Motor & motor, const wire::CmdMotor & request)
 {
   const std::uint8_t fault_latched = static_cast<std::uint8_t>(
-    motor.drive_fault != static_cast<std::uint8_t>(wire::DriveFault::DRVF_NONE));
+    motor.drive_fault != std::to_underlying(wire::DriveFault::DRVF_NONE));
   const auto d = fw::on_request(
     motor.drive_state, request.drive_req, static_cast<std::uint8_t>(motor.wound), fault_latched);
 
   motor.flags = d.rejected ? wire::kTeleFlagRequestRejected : 0;
   if (d.clear_fault) {
-    motor.drive_fault = static_cast<std::uint8_t>(wire::DriveFault::DRVF_NONE);
+    motor.drive_fault = std::to_underlying(wire::DriveFault::DRVF_NONE);
   }
-  if (d.latch_fault != static_cast<std::uint8_t>(wire::DriveFault::DRVF_NONE)) {
+  if (d.latch_fault != std::to_underlying(wire::DriveFault::DRVF_NONE)) {
     latch_fault(motor, d.latch_fault);
   }
   if (d.begin_enable) {
@@ -544,10 +544,10 @@ void FakeMaster::poll_drives()
         motor.unanswered_ms >= kTiming.can_fb_timeout_ms)
       {
         const auto fd = fw::on_fault(
-          state, static_cast<std::uint8_t>(wire::DriveFault::DRVF_CAN_TIMEOUT),
+          state, std::to_underlying(wire::DriveFault::DRVF_CAN_TIMEOUT),
           static_cast<std::uint8_t>(
-            motor.drive_fault != static_cast<std::uint8_t>(wire::DriveFault::DRVF_NONE)));
-        if (fd.latch_fault != static_cast<std::uint8_t>(wire::DriveFault::DRVF_NONE)) {
+            motor.drive_fault != std::to_underlying(wire::DriveFault::DRVF_NONE)));
+        if (fd.latch_fault != std::to_underlying(wire::DriveFault::DRVF_NONE)) {
           latch_fault(motor, fd.latch_fault);
         }
         motor.drive_state = fd.next_state;
@@ -572,14 +572,14 @@ void FakeMaster::poll_drives()
       in.stop_done = static_cast<std::uint8_t>(
         state == kStStopping && motor.state_ms >= kTiming.stop_ramp_ms);
       in.fault_latched = static_cast<std::uint8_t>(
-        motor.drive_fault != static_cast<std::uint8_t>(wire::DriveFault::DRVF_NONE));
+        motor.drive_fault != std::to_underlying(wire::DriveFault::DRVF_NONE));
       in.fb_timeout = static_cast<std::uint8_t>(
         state == kStDisabled && !motor.drive_answers &&
         motor.unanswered_ms >= kTiming.can_fb_timeout_ms);
       in.fb_fresh = static_cast<std::uint8_t>(state == kStAbsent && motor.drive_answers);
 
       const auto td = fw::on_tick(state, in);
-      if (td.latch_fault != static_cast<std::uint8_t>(wire::DriveFault::DRVF_NONE)) {
+      if (td.latch_fault != std::to_underlying(wire::DriveFault::DRVF_NONE)) {
         latch_fault(motor, td.latch_fault);
       }
       if (td.enter_enabled) {
@@ -632,10 +632,10 @@ void FakeMaster::emit_telemetry()
     }
     if (chain.dropped) {alive = false;}
     if (chain.mismatch) {
-      tele.link = static_cast<std::uint8_t>(wire::ChainLink::CHAIN_LINK_MISMATCH);
+      tele.link = std::to_underlying(wire::ChainLink::CHAIN_LINK_MISMATCH);
       alive = false;
     } else {
-      tele.link = static_cast<std::uint8_t>(
+      tele.link = std::to_underlying(
         alive ? wire::ChainLink::CHAIN_LINK_ALIVE : wire::ChainLink::CHAIN_LINK_LOST);
     }
     if (!alive) {
@@ -681,7 +681,7 @@ void FakeMaster::emit_telemetry()
     any_mismatch() ? wire::RobotState::ROBOT_PROTO_MISMATCH :
     alive_count == 0 ? wire::RobotState::ROBOT_INIT :
     all_alive ? wire::RobotState::ROBOT_READY : wire::RobotState::ROBOT_DEGRADED;
-  header.robot_state = static_cast<std::uint8_t>(rs);
+  header.robot_state = std::to_underlying(rs);
   last_robot_state_ = rs;
   std::memcpy(payload.data(), &header, wire::kTeleHeadSize);
 
@@ -794,7 +794,7 @@ bool FakeMaster::any_mismatch() const
 void FakeMaster::latch_fault(Motor & motor, std::uint8_t fault)
 {
   // First fault wins, as in the firmware: only latch into a clean motor.
-  if (motor.drive_fault == static_cast<std::uint8_t>(wire::DriveFault::DRVF_NONE)) {
+  if (motor.drive_fault == std::to_underlying(wire::DriveFault::DRVF_NONE)) {
     motor.drive_fault = fault;
   }
 }

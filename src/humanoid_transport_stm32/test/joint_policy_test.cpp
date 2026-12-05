@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "humanoid_transport_stm32/joint_policy.hpp"
@@ -22,8 +23,8 @@ using wire::DriveState;
 wire::TeleMotor motor_in(DriveState state, DriveFault fault = DriveFault::DRVF_NONE)
 {
   wire::TeleMotor m{};
-  m.drive_state = static_cast<std::uint8_t>(state);
-  m.drive_fault = static_cast<std::uint8_t>(fault);
+  m.drive_state = std::to_underlying(state);
+  m.drive_fault = std::to_underlying(fault);
   m.fb_age_ms = 2;
   return m;
 }
@@ -184,7 +185,7 @@ TEST(FindMotor, MatchesAChainByIdNotByPositionInTheFrame)
   EXPECT_FALSE(find_motor(t, 0, 0).has_value());
   const auto m = find_motor(t, 1, 1);
   ASSERT_TRUE(m.has_value());
-  EXPECT_EQ(m->drive_state, static_cast<std::uint8_t>(DriveState::DRV_ENABLED));
+  EXPECT_EQ(m->drive_state, std::to_underlying(DriveState::DRV_ENABLED));
 }
 
 TEST(FindMotor, ReportsAMotorBeyondTheChainsReportedCountAsAbsent)

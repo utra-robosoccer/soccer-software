@@ -15,6 +15,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "fake_master.hpp"
@@ -168,7 +169,7 @@ TEST_F(TransportTest, TheFullTupleReachesTheMasterInJointAndWireUnits)
   EXPECT_EQ(wire_command->n_chains, 2);
   const auto & motor = wire_command->chains[0].motors[1];  // joint 1: chain 0, motor 1
   // Running asks ENABLE every cycle and never RESET, so a mid-run fault stays latched (v10).
-  EXPECT_EQ(motor.drive_req, static_cast<std::uint8_t>(wire::DriveReq::DRV_REQ_ENABLE));
+  EXPECT_EQ(motor.drive_req, std::to_underlying(wire::DriveReq::DRV_REQ_ENABLE));
   EXPECT_EQ(motor.pos, 2000);   // -1 * 0.3 + 0.5 = 0.2 rad
   EXPECT_EQ(motor.vel, -200);   // sign flips motion
   EXPECT_EQ(motor.tau_ff, -150);
@@ -395,7 +396,7 @@ TEST_F(TransportTest, MonitorModeConnectsWithoutArmingAndSendsOnlyDisable)
   // And the wire itself carried DISABLE for every wired slot, never ENABLE.
   const auto last = fake->last_command();
   ASSERT_TRUE(last.has_value());
-  const auto disable = static_cast<std::uint8_t>(wire::DriveReq::DRV_REQ_DISABLE);
+  const auto disable = std::to_underlying(wire::DriveReq::DRV_REQ_DISABLE);
   EXPECT_EQ(last->chains[0].motors[0].drive_req, disable);
   EXPECT_EQ(last->chains[0].motors[1].drive_req, disable);
   EXPECT_EQ(last->chains[1].motors[0].drive_req, disable);
@@ -475,7 +476,7 @@ TEST_F(TransportTest, ArmingStreamsTheCapturedHoldTupleWithConfigGains)
   const auto cmd = fake->last_command();  // the last frame sent is the arming hold
   ASSERT_TRUE(cmd.has_value());
   const auto & m = cmd->chains[0].motors[0];
-  EXPECT_EQ(m.drive_req, static_cast<std::uint8_t>(wire::DriveReq::DRV_REQ_ENABLE));
+  EXPECT_EQ(m.drive_req, std::to_underlying(wire::DriveReq::DRV_REQ_ENABLE));
   EXPECT_NE(m.flags & wire::kCmdFlagValid, 0);
   EXPECT_NE(m.flags & wire::kCmdFlagUseConfigGains, 0);
   EXPECT_EQ(m.pos, wire::encode_i16(0.5F, wire::kPosScale).raw);  // held at the captured position

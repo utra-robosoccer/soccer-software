@@ -10,6 +10,7 @@
 #include <cstring>
 #include <memory>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "fake_master.hpp"
@@ -96,7 +97,7 @@ TEST_F(MasterLinkTest, DeliversACommandFrameToTheMaster)
   command.chains[0].chain_id = 0;
   command.chains[0].n_motors = 1;
   command.chains[0].motors[0].drive_req =
-    static_cast<std::uint8_t>(wire::DriveReq::DRV_REQ_ENABLE);
+    std::to_underlying(wire::DriveReq::DRV_REQ_ENABLE);
   command.chains[0].motors[0].flags = wire::kCmdFlagValid;
 
   std::array<std::uint8_t, sizeof(command)> payload{};

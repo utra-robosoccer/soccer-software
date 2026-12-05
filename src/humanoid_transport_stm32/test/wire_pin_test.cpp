@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "robot_wire_gen.hpp"
@@ -53,7 +54,7 @@ TEST(WirePin, CmdFixtureRoundTrips)
   EXPECT_EQ(c.n_chains, 1U);
   EXPECT_EQ(c.reserved, 0xDEU);  // master test sentinel, pinned in the fixture
   const robot_wire::cmd_motor_t m = c.chains[0].motors[0];
-  EXPECT_EQ(m.drive_req, static_cast<std::uint8_t>(robot_wire::DriveReq::DRV_REQ_ENABLE));
+  EXPECT_EQ(m.drive_req, std::to_underlying(robot_wire::DriveReq::DRV_REQ_ENABLE));
   EXPECT_EQ(m.pos, 5000);
   EXPECT_EQ(m.flags, robot_wire::CMD_FLAG_VALID);
   const auto re = robot_wire::to_bytes(c);
@@ -68,11 +69,11 @@ TEST(WirePin, TeleFixtureRoundTrips)
   EXPECT_EQ(t.cycle_id, 9U);
   EXPECT_EQ(t.n_chains, 1U);
   EXPECT_EQ(
-    t.robot_state, static_cast<std::uint8_t>(robot_wire::RobotState::ROBOT_READY));
+    t.robot_state, std::to_underlying(robot_wire::RobotState::ROBOT_READY));
   const robot_wire::tele_chain_t ch = t.chains[0];
-  EXPECT_EQ(ch.link, static_cast<std::uint8_t>(robot_wire::ChainLink::CHAIN_LINK_ALIVE));
+  EXPECT_EQ(ch.link, std::to_underlying(robot_wire::ChainLink::CHAIN_LINK_ALIVE));
   const robot_wire::tele_motor_t mo = ch.motors[0];
-  EXPECT_EQ(mo.drive_state, static_cast<std::uint8_t>(robot_wire::DriveState::DRV_ENABLED));
+  EXPECT_EQ(mo.drive_state, std::to_underlying(robot_wire::DriveState::DRV_ENABLED));
   EXPECT_EQ(mo.rs_fault_word, 0xDEADBEEFU);
   const auto re = robot_wire::to_bytes(t);
   EXPECT_EQ(std::vector<std::uint8_t>(re.begin(), re.end()), raw);
