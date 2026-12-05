@@ -1,7 +1,7 @@
 // Copyright 2026 UTRA-RoboSoccer
-// Counts the allocations the calling thread makes, for the real-time claim that exchange() never
-// allocates (ADR-001). Only the calling thread is counted, so a transport's reader thread or a
-// fake master's own allocations do not pollute the measurement.
+// Counts the allocations the calling thread makes, for the claim that nothing on the real-time
+// path allocates (ADR-001). Only the calling thread is counted, so a transport's reader thread or
+// a fake master's own allocations do not pollute the measurement.
 //
 // This header REPLACES the global operator new and delete, so include it in exactly one
 // translation unit of a test binary (transport_conformance.hpp does). It sees C++ allocations

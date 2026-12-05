@@ -57,10 +57,12 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 
   find_package(ament_cmake_gmock REQUIRED)
+  find_package(humanoid_test_support REQUIRED)
   # Its own main initialises rclcpp once for every test.
   ament_add_gmock(${PROJECT_NAME}_controller_test test/mit_controller_test.cpp
     SKIP_LINKING_MAIN_LIBRARIES)
-  target_link_libraries(${PROJECT_NAME}_controller_test ${PROJECT_NAME})
+  target_link_libraries(${PROJECT_NAME}_controller_test
+    ${PROJECT_NAME} humanoid_test_support::humanoid_test_support)
 endif()
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)

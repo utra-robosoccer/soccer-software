@@ -22,6 +22,7 @@
 #include <sensor_msgs/msg/joint_state.hpp>
 
 #include "humanoid_mit_controller/mit_controller.hpp"
+#include "humanoid_test_support/allocation_counter.hpp"
 #include "humanoid_transport/batch_types.hpp"
 #include "humanoid_transport/timing.hpp"
 
@@ -29,6 +30,7 @@ namespace
 {
 
 using humanoid::control::MitImpedanceController;
+using humanoid::test_support::thread_allocations;
 using humanoid::transport::JointCommand;
 using humanoid::transport::kMitFields;
 using lifecycle_msgs::msg::State;
@@ -93,6 +95,12 @@ protected:
 
   std::uint8_t activate() {return controller_.get_node()->activate().id();}
 
+  controller_interface::return_type update()
+  {
+    return controller_.update(
+      rclcpp::Time{}, rclcpp::Duration{humanoid::transport::kControlPeriod});
+  }
+
   /// Publishes a reference and spins the controller, so its callback has taken it.
   void send(
     std::vector<std::string> names, std::vector<double> position,
@@ -109,9 +117,7 @@ protected:
   /// The tuple the controller writes for each joint in one update().
   std::vector<JointCommand> commanded()
   {
-    EXPECT_EQ(
-      controller_.update(rclcpp::Time{}, rclcpp::Duration{humanoid::transport::kControlPeriod}),
-      controller_interface::return_type::OK);
+    EXPECT_EQ(update(), controller_interface::return_type::OK);
     std::vector<JointCommand> tuples(kJoints.size());
     for (std::size_t j = 0; j < kJoints.size(); ++j) {
       for (std::size_t f = 0; f < kMitFields.size(); ++f) {
@@ -275,6 +281,40 @@ INSTANTIATE_TEST_SUITE_P(
     MalformedReference{"NoPosition", {"hip", "knee"}, {}},
     MalformedReference{"JointNamedTwice", {"hip", "knee", "hip"}, {0.7, 0.8, 0.9}}),
   [](const auto & row) {return std::string{row.param.name};});
+
+// --- Real time ---------------------------------------------------------------------------------
+
+TEST_F(MitController, UpdateAllocatesNothing)
+{
+  measure({0.3, -0.2});
+  ASSERT_EQ(activate(), State::PRIMARY_STATE_ACTIVE);
+  send(kJoints, {0.1, 0.2}, {0.5, 0.6});
+  const std::size_t before = thread_allocations();
+  int failed = 0;
+  for (int i = 0; i < 100; ++i) {
+    failed += update() == controller_interface::return_type::OK ? 0 : 1;
+  }
+  EXPECT_EQ(thread_allocations() - before, 0U);
+  EXPECT_EQ(failed, 0);
+}
+
+// Configured but never activated, the buffer holds no reference: update() fails.
+TEST_F(MitController, AFailedUpdateAllocatesNothing)
+{
+  const std::size_t before = thread_allocations();
+  const auto result = update();
+  EXPECT_EQ(thread_allocations() - before, 0U);
+  EXPECT_EQ(result, controller_interface::return_type::ERROR);
+}
+
+// The counter replaces operator new in this binary; this shows it also sees what the controller's
+// shared library allocates, so a zero above is no allocation rather than an unseen one.
+TEST_F(MitController, TheCounterSeesTheControllerLibraryAllocate)
+{
+  const std::size_t before = thread_allocations();
+  static_cast<void>(controller_.command_interface_configuration());
+  EXPECT_GT(thread_allocations() - before, 0U);
+}
 
 }  // namespace
 

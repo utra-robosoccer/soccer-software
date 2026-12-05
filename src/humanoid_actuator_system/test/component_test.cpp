@@ -11,6 +11,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -28,6 +29,7 @@
 #include "hardware_interface/types/hardware_component_params.hpp"
 #include "hardware_interface/types/lifecycle_state_names.hpp"
 #include "humanoid_actuator_system/humanoid_actuator_system.hpp"
+#include "humanoid_test_support/allocation_counter.hpp"
 #include "humanoid_test_support/generated_robots.hpp"
 #include "humanoid_transport/timing.hpp"
 
@@ -35,6 +37,8 @@ namespace
 {
 
 using hardware_interface::return_type;
+using humanoid::actuator_system::HumanoidActuatorSystem;
+using humanoid::test_support::thread_allocations;
 using ::testing::IsEmpty;
 using ::testing::UnorderedElementsAreArray;
 namespace states = hardware_interface::lifecycle_state_names;
@@ -144,6 +148,18 @@ protected:
     return joints;
   }
 
+  /// Every commanded joint's tuple set to a limp hold of its measured pose: within every envelope,
+  /// whatever the robot.
+  void hold_measured_pose()
+  {
+    for (const auto & joint : command_joints()) {
+      for (const auto & field : humanoid::transport::kMitFields) {
+        command(joint + "/" + std::string{field.name}, 0.0);
+      }
+      command(joint + "/position", state(joint + "/position"));
+    }
+  }
+
   /// A controller claiming every tuple, as the controller manager switches one in.
   void claim_every_tuple()
   {
@@ -164,6 +180,27 @@ protected:
     return read_result == return_type::OK ? write_result : read_result;
   }
 
+  struct Measured
+  {
+    std::size_t allocations{0U};
+    int failed_calls{0};
+  };
+
+  /// `cycles` cycles of the component's own read() and write(), without the framework wrapper
+  /// around them: the operator new calls they made, and how many did not return OK.
+  Measured measured_cycles(int cycles)
+  {
+    Measured measured;
+    const std::size_t before = thread_allocations();
+    for (int i = 0; i < cycles; ++i) {
+      measured.failed_calls += component_.read(now(), period()) == return_type::OK ? 0 : 1;
+      measured.failed_calls += component_.write(now(), period()) == return_type::OK ? 0 : 1;
+      ++cycles_;
+    }
+    measured.allocations = thread_allocations() - before;
+    return measured;
+  }
+
   hardware_interface::HardwareInfo info_;
   std::map<std::string, hardware_interface::StateInterface::ConstSharedPtr> states_;
   std::map<std::string, hardware_interface::CommandInterface::SharedPtr> commands_;
@@ -179,8 +216,9 @@ private:
   // and activate() reset the framework's read-cycle time. Built in place, it keeps
   // rclcpp::Time's system-time default, and a read() before the first activation throws when
   // subtracting it from the ROS time the controller manager passes.
-  hardware_interface::System built_{
-    std::make_unique<humanoid::actuator_system::HumanoidActuatorSystem>()};
+  std::unique_ptr<HumanoidActuatorSystem> owned_ = std::make_unique<HumanoidActuatorSystem>();
+  HumanoidActuatorSystem & component_ = *owned_;
+  hardware_interface::System built_{std::move(owned_)};
   hardware_interface::System system_{std::move(built_)};
   std::int64_t cycles_{0};
 };
@@ -244,13 +282,7 @@ TEST_F(ActuatorSystem, WriteSendsTheTupleTheCommandInterfacesHold)
   activate();
   ASSERT_EQ(cycle(), return_type::OK);
   ASSERT_EQ(read(), return_type::OK);
-  // A limp hold of the measured pose: within every envelope, whatever the robot.
-  for (const auto & joint : command_joints()) {
-    for (const auto & field : humanoid::transport::kMitFields) {
-      command(joint + "/" + std::string{field.name}, 0.0);
-    }
-    command(joint + "/position", state(joint + "/position"));
-  }
+  hold_measured_pose();
   claim_every_tuple();
 
   ASSERT_EQ(write(), return_type::OK);  // claimed: damping, one cycle
@@ -273,6 +305,47 @@ TEST_F(ActuatorSystem, AClaimedTupleNoControllerHasWrittenIsSentLimp)
   for (int i = 0; i < 3; ++i) {
     EXPECT_EQ(cycle(), return_type::OK) << "cycle " << i;
   }
+}
+
+// --- Real time ---------------------------------------------------------------------------------
+
+TEST_F(ActuatorSystem, ACycleAllocatesNothing)
+{
+  activate();
+  ASSERT_EQ(cycle(), return_type::OK);
+  const auto unclaimed = measured_cycles(10);
+  EXPECT_EQ(unclaimed.allocations, 0U);
+  EXPECT_EQ(unclaimed.failed_calls, 0);
+
+  ASSERT_EQ(read(), return_type::OK);
+  hold_measured_pose();
+  claim_every_tuple();
+  const auto claimed = measured_cycles(10);  // through the safety kernel
+  EXPECT_EQ(claimed.allocations, 0U);
+  EXPECT_EQ(claimed.failed_calls, 0);
+}
+
+TEST_F(ActuatorSystem, ARefusedCommandAllocatesNothing)
+{
+  activate();
+  ASSERT_EQ(cycle(), return_type::OK);
+  ASSERT_EQ(read(), return_type::OK);
+  hold_measured_pose();
+  command(command_joints().back() + "/damping", std::numeric_limits<double>::quiet_NaN());
+  claim_every_tuple();
+  ASSERT_EQ(cycle(), return_type::OK);  // claimed: damping, one cycle
+  const auto refused = measured_cycles(10);  // refused, then protective
+  EXPECT_EQ(refused.allocations, 0U);
+  EXPECT_GT(refused.failed_calls, 0);
+}
+
+// The counter replaces operator new in this binary; this shows it also sees what the component's
+// shared library allocates, so a zero above is no allocation rather than an unseen one.
+TEST_F(ActuatorSystem, TheCounterSeesTheComponentLibraryAllocate)
+{
+  const std::size_t before = thread_allocations();
+  configure();
+  EXPECT_GT(thread_allocations() - before, 0U);
 }
 
 }  // namespace
