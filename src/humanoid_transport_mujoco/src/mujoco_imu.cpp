@@ -4,14 +4,16 @@
 
 #include <mujoco/mujoco.h>
 
+#include <expected>
 #include <format>
 
 #include <array>
+#include <string>
 
 namespace humanoid::transport_mujoco
 {
 
-std::variant<ImuSensors, std::string> find_imu_sensors(const mjModel_ & model)
+std::expected<ImuSensors, std::string> find_imu_sensors(const mjModel_ & model)
 {
   constexpr std::array<mjtSensor, 3> kTypes{
     mjtSensor::mjSENS_FRAMEQUAT, mjtSensor::mjSENS_GYRO, mjtSensor::mjSENS_ACCELEROMETER};
@@ -31,9 +33,10 @@ std::variant<ImuSensors, std::string> find_imu_sensors(const mjModel_ & model)
     return ImuSensors{};
   }
   if (found != 3 || count[0] != 1 || count[1] != 1 || count[2] != 1) {
-    return std::format(
-      "the model has {} framequat, {} gyro and {} accelerometer sensors; an IMU is exactly one "
-      "of each", count[0], count[1], count[2]);
+    return std::unexpected(
+      std::format(
+        "the model has {} framequat, {} gyro and {} accelerometer sensors; an IMU is exactly one "
+        "of each", count[0], count[1], count[2]));
   }
   return ImuSensors{
     .orientation_adr = adr[0], .angular_velocity_adr = adr[1], .linear_acceleration_adr = adr[2]};

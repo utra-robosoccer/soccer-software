@@ -13,11 +13,11 @@
 #ifndef HUMANOID_TRANSPORT_MUJOCO__MUJOCO_PLACEMENT_HPP_
 #define HUMANOID_TRANSPORT_MUJOCO__MUJOCO_PLACEMENT_HPP_
 
+#include <expected>
 #include <span>
 
 #include <optional>
 #include <string>
-#include <variant>
 
 struct mjModel_;
 struct mjData_;
@@ -46,7 +46,7 @@ namespace humanoid::transport_mujoco
 /// The root height that rests the tree rooted at `root_body` on the model's highest ground plane,
 /// for the joint angles in `data.qpos`; `root_qpos_adr` is the root's free joint. Runs
 /// mj_kinematics on `data`.
-[[nodiscard]] std::variant<double, std::string> standing_root_z(
+[[nodiscard]] std::expected<double, std::string> standing_root_z(
   const mjModel_ & model, mjData_ & data, int root_body, int root_qpos_adr);
 
 /// Closes the model's equality constraints (a linkage's closure pin) at the pose in `data.qpos`
@@ -56,7 +56,7 @@ namespace humanoid::transport_mujoco
 /// positions, each step the least-norm one. On success the closed pose is in `data.qpos`
 /// (unchanged if it was already closed); on failure, the last iterate, and the error says how far
 /// from closed it is.
-[[nodiscard]] std::optional<std::string> close_equality_constraints(
+[[nodiscard]] std::expected<void, std::string> close_equality_constraints(
   const mjModel_ & model, mjData_ & data, std::span<const int> held_dofs);
 
 }  // namespace humanoid::transport_mujoco

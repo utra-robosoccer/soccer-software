@@ -1,23 +1,25 @@
 // Copyright 2026 UTRA-RoboSoccer
 
 #include <mujoco/mujoco.h>
-#include <gtest/gtest.h>
+#include <gmock/gmock.h>
 
 #include <cmath>
 #include <string>
-#include <variant>
 
+#include "humanoid_test_support/matchers.hpp"
 #include "humanoid_test_support/mujoco_model.hpp"
 #include "humanoid_transport_mujoco/mujoco_imu.hpp"
 
 namespace
 {
 
+using humanoid::test_support::HoldsError;
+using humanoid::test_support::HoldsValue;
 using humanoid::test_support::make_data;
 using humanoid::test_support::load_model_xml;
 using humanoid::transport_mujoco::find_imu_sensors;
-using humanoid::transport_mujoco::ImuSensors;
 using humanoid::transport_mujoco::read_imu;
+using ::testing::HasSubstr;
 
 // A free body carrying one IMU site, with `sensors` as the model's sensor block.
 std::string model_with(const std::string & sensors)
@@ -35,28 +37,28 @@ TEST(Imu, FindsOneOfEachType)
 {
   const auto model = load_model_xml(model_with(kFullImu));
   const auto found = find_imu_sensors(*model);
-  ASSERT_TRUE(std::holds_alternative<ImuSensors>(found));
-  EXPECT_TRUE(std::get<ImuSensors>(found).present());
+  ASSERT_THAT(found, HoldsValue());
+  EXPECT_TRUE(found->present());
 }
 
 TEST(Imu, ModelWithoutSensorsHasNoImu)
 {
   const auto model = load_model_xml(model_with(""));
   const auto found = find_imu_sensors(*model);
-  ASSERT_TRUE(std::holds_alternative<ImuSensors>(found));
-  EXPECT_FALSE(std::get<ImuSensors>(found).present());
+  ASSERT_THAT(found, HoldsValue());
+  EXPECT_FALSE(found->present());
 }
 
 TEST(Imu, PartialSetIsRejected)
 {
   const auto model = load_model_xml(model_with("<gyro site='imu'/>"));
-  EXPECT_TRUE(std::holds_alternative<std::string>(find_imu_sensors(*model)));
+  EXPECT_THAT(find_imu_sensors(*model), HoldsError(HasSubstr("exactly one of each")));
 }
 
 TEST(Imu, TwoOfOneTypeIsRejected)
 {
   const auto model = load_model_xml(model_with(std::string{kFullImu} + "<gyro site='imu'/>"));
-  EXPECT_TRUE(std::holds_alternative<std::string>(find_imu_sensors(*model)));
+  EXPECT_THAT(find_imu_sensors(*model), HoldsError(HasSubstr("exactly one of each")));
 }
 
 // Independent reference: a box resting on the ground, its IMU site rotated 90 degrees about x.
@@ -76,7 +78,8 @@ TEST(Imu, ReadsAttitudeAndGravityOfAStaticBody)
   }
 
   const auto found = find_imu_sensors(*model);
-  const auto imu = read_imu(*data, std::get<ImuSensors>(found));
+  ASSERT_THAT(found, HoldsValue());
+  const auto imu = read_imu(*data, *found);
 
   ASSERT_TRUE(imu.valid);
   // MuJoCo's w-x-y-z (0.7071, 0.7071, 0, 0) arrives as x-y-z-w.

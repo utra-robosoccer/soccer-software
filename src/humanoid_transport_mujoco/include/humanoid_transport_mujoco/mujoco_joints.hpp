@@ -8,10 +8,10 @@
 #ifndef HUMANOID_TRANSPORT_MUJOCO__MUJOCO_JOINTS_HPP_
 #define HUMANOID_TRANSPORT_MUJOCO__MUJOCO_JOINTS_HPP_
 
+#include <expected>
 #include <span>
 
 #include <string>
-#include <variant>
 #include <vector>
 
 #include "humanoid_transport/batch_types.hpp"
@@ -46,7 +46,7 @@ struct JointDrives
 };
 
 /// The drive of every joint `manifest` names, or why `model` cannot drive one of them.
-[[nodiscard]] std::variant<JointDrives, std::string> map_joint_drives(
+[[nodiscard]] std::expected<JointDrives, std::string> map_joint_drives(
   const mjModel_ & model, const transport::JointManifest & manifest);
 
 /// A joint's starting angle (or position, for a slide).
@@ -60,7 +60,7 @@ using InitialPose = std::vector<InitialJoint>;
 /// The pose that starts each of `joints` at its `positions` entry and the rest at the model's
 /// reference configuration, with each linkage closed around the named joints; or why it is
 /// invalid. `data` is scratch.
-[[nodiscard]] std::variant<InitialPose, std::string> resolve_initial_pose(
+[[nodiscard]] std::expected<InitialPose, std::string> resolve_initial_pose(
   const mjModel_ & model, mjData_ & data, std::span<const std::string> joints,
   std::span<const double> positions);
 
