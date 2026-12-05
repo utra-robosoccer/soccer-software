@@ -8,7 +8,6 @@ set(THIS_PACKAGE_INCLUDE_DEPENDS
   pluginlib
   rclcpp
   rclcpp_lifecycle
-  realtime_tools
   sensor_msgs
 )
 
@@ -37,7 +36,6 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
   pluginlib::pluginlib
   rclcpp::rclcpp
   rclcpp_lifecycle::rclcpp_lifecycle
-  realtime_tools::realtime_tools
   sensor_msgs::sensor_msgs)
 target_link_libraries(${PROJECT_NAME} PRIVATE mit_controller_parameters)
 
