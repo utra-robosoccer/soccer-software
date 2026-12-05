@@ -33,8 +33,11 @@ display (the Jetson over Remote-SSH) use `rviz:=false foxglove:=true` and open F
   `model/robots/<robot>/generated/`. Never hand-edit generated files.
 - The control period is defined only in `humanoid_transport/timing.hpp`; check runtime rates
   against it.
-- Return by value (`std::optional` for "may be absent"). The only out-parameter exception is
-  filling a caller-owned preallocated batch, e.g. `exchange()`'s feedback.
+- Return by value (`std::optional` for "may be absent", `[[nodiscard]] std::expected` for "may
+  fail"). The only out-parameter exception is filling a caller-owned preallocated batch, e.g.
+  `exchange()`'s feedback.
+- GCC 13.3 is the only compiler, so C++23 means what it implements: no `std::print`,
+  `std::ranges::to` or deducing `this` (CPP_GUIDELINES.md §1).
 - No counter without a reader; account for a call at its single caller.
 - Formatting is `ament_uncrustify` only. Do not add a `.clang-format`.
 - Commit messages follow [.github/git-commit-instructions.md](.github/git-commit-instructions.md).
