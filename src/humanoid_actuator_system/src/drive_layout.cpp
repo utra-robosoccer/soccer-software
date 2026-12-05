@@ -4,6 +4,7 @@
 
 #include <expected>
 #include <format>
+#include <ranges>
 
 #include <algorithm>
 #include <array>
@@ -122,12 +123,12 @@ std::expected<DriveLayout, std::string> drive_layout(const hardware_interface::H
     ++uses[*coupler_index];
   }
 
-  for (std::size_t i = 0U; i < layout.passive_joints.size(); ++i) {
-    if (uses[i] != 1) {
+  for (const auto & [joint, count] : std::views::zip(layout.passive_joints, uses)) {
+    if (count != 1) {
       return std::unexpected(
         std::format(
           "state-only joint '{}' belongs to {} transmissions; it must belong to exactly one",
-          layout.passive_joints[i], uses[i]));
+          joint, count));
     }
   }
   return layout;
@@ -151,7 +152,7 @@ std::expected<FourBarParameters, std::string> four_bar_parameters(
   const hardware_interface::TransmissionInfo & transmission)
 {
   for (const auto & [name, _] : transmission.parameters) {
-    if (std::ranges::find(kFourBarParams, name) == kFourBarParams.end()) {
+    if (!std::ranges::contains(kFourBarParams, name)) {
       return std::unexpected(std::format("unknown <param> '{}'", name));
     }
   }

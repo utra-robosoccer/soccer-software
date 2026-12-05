@@ -7,6 +7,8 @@
 #ifndef HUMANOID_ACTUATOR_SYSTEM__FEEDBACK_VALIDATION_HPP_
 #define HUMANOID_ACTUATOR_SYSTEM__FEEDBACK_VALIDATION_HPP_
 
+#include <ranges>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -44,9 +46,8 @@ namespace humanoid::actuator_system
   const transport::JointFeedback & sample) noexcept
 {
   std::array<double, transport::kJointStateFields.size()> values{};
-  for (std::size_t f = 0; f < values.size(); ++f) {
-    values[f] = sample.fresh ?
-      sample.*transport::kJointStateFields[f].member : std::numeric_limits<double>::quiet_NaN();
+  for (auto && [value, field] : std::views::zip(values, transport::kJointStateFields)) {
+    value = sample.fresh ? sample.*field.member : std::numeric_limits<double>::quiet_NaN();
   }
   return values;
 }

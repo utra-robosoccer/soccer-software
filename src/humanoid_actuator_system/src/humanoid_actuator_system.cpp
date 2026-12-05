@@ -4,6 +4,7 @@
 
 #include <expected>
 #include <format>
+#include <ranges>
 
 #include <algorithm>
 #include <chrono>
@@ -86,8 +87,8 @@ hardware_interface::CallbackReturn HumanoidActuatorSystem::on_configure(
   const auto joint_count = static_cast<std::uint8_t>(motors.size());
   joint_manifest_ = transport::JointManifest{};
   joint_manifest_.joint_count = joint_count;
-  for (std::size_t i = 0; i < joint_count; ++i) {
-    std::ranges::copy(motors[i], joint_manifest_.joints[i].name.begin());
+  for (auto && [entry, motor] : std::views::zip(joint_manifest_.joints, motors)) {
+    std::ranges::copy(motor, entry.name.begin());
   }
 
   // 2. Load the safety manifest
@@ -340,8 +341,8 @@ hardware_interface::return_type HumanoidActuatorSystem::read(
   // An invalid sample reads NaN rather than the last or a zero value: a robot that is falling must
   // not look like one standing still.
   constexpr auto & kImuFields = transport::kImuStateFields;
-  for (std::size_t f = 0; f < imu_states_.size(); ++f) {
-    publish(*imu_states_[f], feedback_.imu.valid ? feedback_.imu.*kImuFields[f].member : kNaN);
+  for (const auto & [handle, field] : std::views::zip(imu_states_, kImuFields)) {
+    publish(*handle, feedback_.imu.valid ? feedback_.imu.*field.member : kNaN);
   }
 
   return hardware_interface::return_type::OK;
@@ -434,11 +435,11 @@ void HumanoidActuatorSystem::snapshot_commands() noexcept
   command_snapshot_.stamp = std::chrono::steady_clock::now();
 
   constexpr auto & kFields = transport::kMitFields;
-  for (std::size_t i = 0; i < joint_manifest_.joint_count; ++i) {
-    for (std::size_t f = 0; f < kFields.size(); ++f) {
-      command_snapshot_.joints[i].*kFields[f].member =
-        commands_[i * kFields.size() + f]->get_optional().value_or(
-        std::numeric_limits<double>::quiet_NaN());
+  for (auto && [joint, handles] :
+    std::views::zip(command_snapshot_.joints, commands_ | std::views::chunk(kFields.size())))
+  {
+    for (const auto & [field, handle] : std::views::zip(kFields, handles)) {
+      joint.*field.member = handle->get_optional().value_or(kNaN);
     }
   }
 }
