@@ -11,7 +11,6 @@
 #include <cmath>
 #include <optional>
 #include <string>
-#include <variant>
 
 #include "generated_description.hpp"
 #include "humanoid_test_support/generated_robots.hpp"
@@ -39,7 +38,7 @@ protected:
   {
     auto loaded = load(GetParam());
     ASSERT_THAT(loaded, HoldsValue());
-    l_.emplace(std::get<LoadedLinkage>(std::move(loaded)));
+    l_.emplace(*std::move(loaded));
     model_ = humanoid::test_support::load_model(*GetParam().robot.mjcf_scene());
     ASSERT_NE(model_, nullptr);
     data_ = humanoid::test_support::make_data(*model_);

@@ -12,7 +12,6 @@
 #include <limits>
 #include <optional>
 #include <string>
-#include <variant>
 #include <vector>
 
 #include "generated_description.hpp"
@@ -67,7 +66,7 @@ TEST(FourBarLinkage, ReproducesAParallelogramExactly)
 {
   const auto made = FourBarLinkage::create(parallelogram(), -1.0, 1.0);
   ASSERT_THAT(made, HoldsValue());
-  const auto & linkage = std::get<FourBarLinkage>(made);
+  const auto & linkage = *made;
   for (const double q : samples(-1.0, 1.0)) {
     SCOPED_TRACE("output " + std::to_string(q) + " rad");
     const auto c = linkage.from_output(q);
@@ -134,7 +133,7 @@ protected:
   {
     auto loaded = load(GetParam());
     ASSERT_THAT(loaded, HoldsValue());
-    l_.emplace(std::get<LoadedLinkage>(std::move(loaded)));
+    l_.emplace(*std::move(loaded));
   }
 
   const FourBarLinkage & linkage() const {return l_->linkage();}

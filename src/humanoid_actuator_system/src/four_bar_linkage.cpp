@@ -2,6 +2,7 @@
 
 #include "humanoid_actuator_system/four_bar_linkage.hpp"
 
+#include <expected>
 #include <format>
 #include <numbers>
 
@@ -9,7 +10,6 @@
 #include <limits>
 #include <optional>
 #include <string>
-#include <variant>
 
 namespace humanoid::actuator_system
 {
@@ -49,18 +49,19 @@ std::optional<std::string> range_violation(
 // Construction
 // ===========================================================================
 
-std::variant<FourBarLinkage, std::string> FourBarLinkage::create(
+std::expected<FourBarLinkage, std::string> FourBarLinkage::create(
   const FourBarParameters & parameters, double output_lower_rad, double output_upper_rad)
 {
   if (const auto violation = parameters_violation(parameters)) {
-    return *violation;
+    return std::unexpected(*violation);
   }
   if (!(std::isfinite(output_lower_rad) && std::isfinite(output_upper_rad) &&
     output_lower_rad < 0.0 && 0.0 < output_upper_rad))
   {
-    return std::format(
-      "output limits [{}, {}] must be finite and contain the zero pose", output_lower_rad,
-      output_upper_rad);
+    return std::unexpected(
+      std::format(
+        "output limits [{}, {}] must be finite and contain the zero pose", output_lower_rad,
+        output_upper_rad));
   }
 
   // The assembly mode, solving either way: the same circles from_output() and from_input() solve.
@@ -72,13 +73,13 @@ std::variant<FourBarLinkage, std::string> FourBarLinkage::create(
     Vec{0.0, 0.0}, p.output_crank_length_m, input_tip(p, 0.0), p.coupler_length_m,
     p.output_zero_angle_rad);
   if (!from_output_side || !from_input_side) {
-    return std::string{"the linkage does not close at its zero pose"};
+    return std::unexpected("the linkage does not close at its zero pose");
   }
 
   const FourBarLinkage linkage{
     parameters, output_lower_rad, output_upper_rad, *from_output_side, *from_input_side};
   if (const auto violation = range_violation(linkage, output_lower_rad, output_upper_rad)) {
-    return *violation;
+    return std::unexpected(*violation);
   }
   return linkage;
 }

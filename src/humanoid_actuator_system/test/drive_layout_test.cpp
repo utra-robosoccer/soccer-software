@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <string>
-#include <variant>
 
 #include "generated_description.hpp"
 #include "humanoid_actuator_system/drive_layout.hpp"

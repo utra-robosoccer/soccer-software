@@ -2,6 +2,7 @@
 
 #include "humanoid_actuator_system/safety_manifest_parser.hpp"
 
+#include <expected>
 #include <format>
 
 #include <algorithm>
@@ -31,39 +32,42 @@ std::optional<std::string> unexpected_key(const YAML::Node & map, IsKnown is_kno
 YAML::Node at(const YAML::Node & map, std::string_view key);
 }  // namespace
 
-ManifestOrError parse_safety_manifest(
+std::expected<transport::SafetyManifest, std::string> parse_safety_manifest(
   const YAML::Node & manifest, std::span<const std::string> joint_names)
 {
   if (joint_names.size() > transport::kMaxJoints) {
-    return std::format("{} joints exceed kMaxJoints={}", joint_names.size(), transport::kMaxJoints);
+    return std::unexpected(
+      std::format("{} joints exceed kMaxJoints={}", joint_names.size(), transport::kMaxJoints));
   }
   try {
     if (!manifest.IsMap()) {
-      return std::string{"the manifest is not a map"};
+      return std::unexpected("the manifest is not a map");
     }
     const auto is_top_level = [](std::string_view key) {
         return std::find(kTopLevelKeys.begin(), kTopLevelKeys.end(), key) != kTopLevelKeys.end();
       };
     if (const auto key = unexpected_key(manifest, is_top_level)) {
-      return std::format("unexpected key '{}'", *key);
+      return std::unexpected(std::format("unexpected key '{}'", *key));
     }
     for (const auto key : kTopLevelKeys) {
       if (!at(manifest, key)) {
-        return std::format("missing key '{}'", key);
+        return std::unexpected(std::format("missing key '{}'", key));
       }
     }
 
     const auto version = at(manifest, kSchemaVersionKey).as<std::string>();
     if (version != transport::kSafetyManifestSchemaVersion) {
-      return std::format(
-        "schema_version '{}' is not '{}', the version this build reads", version,
-        transport::kSafetyManifestSchemaVersion);
+      return std::unexpected(
+        std::format(
+          "schema_version '{}' is not '{}', the version this build reads", version,
+          transport::kSafetyManifestSchemaVersion));
     }
     const auto joint_count = at(manifest, kJointCountKey).as<std::size_t>();
     if (joint_count != joint_names.size()) {
-      return std::format(
-        "joint_count is {}, but the robot description declares {} joints", joint_count,
-        joint_names.size());
+      return std::unexpected(
+        std::format(
+          "joint_count is {}, but the robot description declares {} joints", joint_count,
+          joint_names.size()));
     }
 
     transport::SafetyManifest out{};
@@ -73,13 +77,13 @@ ManifestOrError parse_safety_manifest(
 
     const YAML::Node envelopes = at(manifest, kEnvelopesKey);
     if (!envelopes.IsMap()) {
-      return std::string{"'envelopes' is not a map"};
+      return std::unexpected("'envelopes' is not a map");
     }
     const auto is_joint = [joint_names](std::string_view key) {
         return std::find(joint_names.begin(), joint_names.end(), key) != joint_names.end();
       };
     if (const auto key = unexpected_key(envelopes, is_joint)) {
-      return std::format("envelope for '{}', which is not a declared joint", *key);
+      return std::unexpected(std::format("envelope for '{}', which is not a declared joint", *key));
     }
     const auto is_field = [](std::string_view key) {
         return std::any_of(
@@ -89,22 +93,24 @@ ManifestOrError parse_safety_manifest(
     for (std::size_t i = 0U; i < joint_names.size(); ++i) {
       const YAML::Node envelope = at(envelopes, joint_names[i]);
       if (!envelope || !envelope.IsMap()) {
-        return std::format("no envelope for joint '{}'", joint_names[i]);
+        return std::unexpected(std::format("no envelope for joint '{}'", joint_names[i]));
       }
       if (const auto key = unexpected_key(envelope, is_field)) {
-        return std::format("joint '{}': unexpected key '{}'", joint_names[i], *key);
+        return std::unexpected(
+          std::format("joint '{}': unexpected key '{}'", joint_names[i], *key));
       }
       for (const auto & field : transport::kEnvelopeFields) {
         const YAML::Node value = at(envelope, field.name);
         if (!value) {
-          return std::format("joint '{}': missing key '{}'", joint_names[i], field.name);
+          return std::unexpected(
+            std::format("joint '{}': missing key '{}'", joint_names[i], field.name));
         }
         out.envelopes[i].*field.member = value.as<double>();
       }
     }
     return out;
   } catch (const YAML::Exception & e) {
-    return std::string{e.what()};
+    return std::unexpected(e.what());
   }
 }
 
