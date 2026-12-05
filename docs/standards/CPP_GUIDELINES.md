@@ -21,8 +21,21 @@ why it exists.
 - There is deliberately **no `.clang-format`**. A second formatter drifts from uncrustify and
   fails the lint on freshly formatted code. [.editorconfig](../../.editorconfig) only makes
   editors agree with uncrustify.
-- cpplint's header list predates C++20: put `#include <format>` in its own block ahead of the
-  other standard headers, or `build/include_order` fails.
+- cpplint's header list predates C++20: put `<expected>`, `<format>`, `<ranges>`, `<span>` and
+  the other C++20/23 headers in their own block ahead of the other standard headers, or
+  `build/include_order` fails.
+- **GCC 13.3 is the only compiler.** CI builds on amd64 and arm64 from
+  [builder.Dockerfile](../../docker/builder.Dockerfile) (Ubuntu 24.04), and so does the dev
+  container, on WSL and on the Jetson. `humanoid_set_compiler_options()` stops the configure on an
+  older GCC. "C++23" means what GCC 13 implements: `std::expected`, `std::views::zip` and
+  `chunk`, `std::ranges::contains`, `std::to_underlying`, but not `std::print`,
+  `std::ranges::to`, deducing `this`, `std::mdspan`, `std::flat_map`, `std::generator`, range
+  formatting, or modules (`import std`). Code using one of these fails CI. `std::stacktrace`
+  needs `-lstdc++exp`, an experimental library; do not use it.
+- **Delete `build/` and `install/` after a compiler or image change.** They live in the
+  bind-mounted workspace, so they outlive the container. CMake records the compiler's version at
+  a build tree's first configure and does not detect it again, so in an old tree the GCC check
+  reads the stale version, and objects the old compiler built can link with the new one's.
 - A change is not done until `colcon build` and `colcon test` pass with zero failures. A test
   that silently skips counts as a failure (§8).
 - Shared CMake lives in `humanoid_cmake`: the compiler policy above and `Findmujoco.cmake`. A
@@ -41,6 +54,9 @@ The real-time path is `read()`, controller `update()`, `write()`, `SafetyKernel`
 - Resolve everything by name at configure time and store indices. `exchange()` never searches
   the model; see `map_joint_drives()` in
   [mujoco_joints.hpp](../../src/humanoid_transport_mujoco/include/humanoid_transport_mujoco/mujoco_joints.hpp).
+- A `std::expected` on the real-time path carries an `enum class` error, never a
+  `std::string`: building the string allocates. Test it and read `error()`; never call
+  `.value()`, which throws when it holds an error.
 - Hand data between a real-time and a non-real-time thread only through a lock-free buffer:
   [`LatestValueBuffer`](../../src/humanoid_transport/include/humanoid_transport/latest_value_buffer.hpp).
   Its frame types must be trivially copyable; add a `static_assert`, as
@@ -52,11 +68,23 @@ The real-time path is `read()`, controller `update()`, `write()`, `SafetyKernel`
 
 ## 3. Returning values
 
-- **Return by value** (Core Guidelines F.20/F.21). A read that can find nothing returns
-  `std::optional<T>`; a configure step that can fail with a reason returns
-  `std::optional<std::string>` holding the error. Do not return `bool` and fill a reference.
-  Examples: `LatestValueBuffer::read()`, `MujocoDisturbance::configure()`,
-  `lowest_collision_z()`.
+- **Return by value** (Core Guidelines F.20/F.21). Do not return `bool` and fill a reference.
+  - A read that can find nothing returns `std::optional<T>`: `LatestValueBuffer::read()`,
+    `lowest_collision_z()`.
+  - A step that can fail returns `std::expected<T, std::string>`, or
+    `std::expected<void, std::string>` when it has no value: `make_layout()`,
+    `MujocoDisturbance::configure()`.
+  - A query for a problem returns `std::optional<std::string>`, empty when there is none:
+    `hardware_contract_violation()`, `check_envelope()`.
+
+  Spell the type out rather than aliasing it (`LayoutOrError`): the alias hides what it holds.
+- **Mark every function that returns `std::expected` `[[nodiscard]]`.** libstdc++ 13 does not
+  mark the type, so without it a dropped error compiles silently. Review enforces this.
+- **Name the result for what it holds.** The two shapes read opposite ways in an `if`:
+  `if (auto error = f())` enters on an error when `f` is a query, but on success when `f` returns
+  `std::expected`. Write `if (const auto violation = check(...))` for a query and
+  `if (const auto opened = open(...); !opened)` for a step. Give every check a test that makes it
+  fail; an inverted branch then fails that test.
 - **Exception: filling a caller-owned preallocated buffer.** `ActuatorTransport::exchange()`
   fills `FeedbackBatch & feedback` because the batch is a reused ~1.3 KB POD array and ADR-001
   requires preallocated cycle data. That is F.20's own stated exception. Returning it by value
