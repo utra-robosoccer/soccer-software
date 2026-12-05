@@ -9,13 +9,13 @@
 #ifndef HUMANOID_TRANSPORT_STM32__JOINT_WIRING_HPP_
 #define HUMANOID_TRANSPORT_STM32__JOINT_WIRING_HPP_
 
+#include <expected>
 #include <span>
 
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <variant>
 
 #include "humanoid_transport/batch_types.hpp"
 #include "humanoid_transport/safety_manifest.hpp"
@@ -57,14 +57,12 @@ struct WiringLayout
   std::uint8_t chain_count{0};
 };
 
-/// The layout, or why the wiring was rejected. (std::expected is C++23.)
-using LayoutOrError = std::variant<WiringLayout, std::string>;
-
-/// Validates `joints` (manifest order) and derives the per-chain command layout. Rejects an empty
-/// or oversized joint list, a chain or motor index beyond the wire maximums, two joints on one
-/// motor, a direction_sign other than +-1, and a non-finite offset. `names`, if given, parallels
-/// `joints` and names the joint in each message; otherwise a message gives its position.
-[[nodiscard]] LayoutOrError make_layout(
+/// Validates `joints` (manifest order) and derives the per-chain command layout, or says why the
+/// wiring was rejected. Rejects an empty or oversized joint list, a chain or motor index beyond the
+/// wire maximums, two joints on one motor, a direction_sign other than +-1, and a non-finite
+/// offset. `names`, if given, parallels `joints` and names the joint in each message; otherwise a
+/// message gives its position.
+[[nodiscard]] std::expected<WiringLayout, std::string> make_layout(
   std::span<const JointWiring> joints, std::span<const std::string> names = {});
 
 /// Why `envelope` cannot be carried by the wire for this joint, or nothing if it can.

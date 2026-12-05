@@ -380,11 +380,11 @@ bool Stm32SerialTransport::check_manifests(
     joint_names_.emplace_back(joints.joints[i].name.data());
   }
 
-  auto layout = make_layout(parameters.wiring, joint_names_);
-  if (std::holds_alternative<std::string>(layout)) {
-    return fail(std::format("wiring: {}", std::get<std::string>(layout)));
+  const auto layout = make_layout(parameters.wiring, joint_names_);
+  if (!layout) {
+    return fail(std::format("wiring: {}", layout.error()));
   }
-  layout_ = std::get<WiringLayout>(layout);
+  layout_ = *layout;
 
   // The age at which a drive's report stops counting as fresh. The wire saturates the age at 255
   // ms and uses 255 for "never heard from this drive", so a limit that reaches it could never
@@ -418,8 +418,8 @@ bool Stm32SerialTransport::check_manifests(
 
 bool Stm32SerialTransport::open_link(const Parameters & parameters)
 {
-  if (const auto error = link_.open(parameters.serial_device)) {
-    return fail(*error);
+  if (const auto opened = link_.open(parameters.serial_device); !opened) {
+    return fail(opened.error());
   }
   return true;
 }

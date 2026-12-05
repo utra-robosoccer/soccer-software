@@ -6,11 +6,11 @@
 #ifndef HUMANOID_TRANSPORT_STM32__SERIAL_PORT_HPP_
 #define HUMANOID_TRANSPORT_STM32__SERIAL_PORT_HPP_
 
+#include <expected>
 #include <span>
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <string>
 
 #include "humanoid_transport/batch_types.hpp"
@@ -84,8 +84,8 @@ public:
   SerialPort & operator=(SerialPort &&) = delete;
 
   /// Opens `device` for exclusive raw access and discards anything already buffered, so a stale
-  /// burst from before the open is not mistaken for live data. Returns the error, or nothing.
-  [[nodiscard]] std::optional<std::string> open(const std::string & device);
+  /// burst from before the open is not mistaken for live data.
+  [[nodiscard]] std::expected<void, std::string> open(const std::string & device);
 
   /// Releases the exclusive lock and closes. Safe to call twice.
   void close() noexcept;

@@ -14,8 +14,8 @@ bool probe_master(
   const std::string & device, std::chrono::milliseconds window, std::ostream & out)
 {
   MasterLink link;
-  if (const auto error = link.open(device)) {
-    out << "FAIL: " << *error << "\n";
+  if (const auto opened = link.open(device); !opened) {
+    out << "FAIL: " << opened.error() << "\n";
     return false;
   }
   out << "opened " << device << "; listening for " << window.count()
