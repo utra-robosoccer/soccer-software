@@ -9,7 +9,7 @@ find_package(humanoid_transport REQUIRED)
 # Header-only, and it links neither gtest nor gmock: each test builds those from gtest_vendor
 # through ament_add_gtest/ament_add_gmock, and these headers compile against the one it built.
 add_library(${PROJECT_NAME} INTERFACE)
-target_compile_features(${PROJECT_NAME} INTERFACE cxx_std_23)
+target_compile_features(${PROJECT_NAME} INTERFACE cxx_std_20)
 target_include_directories(${PROJECT_NAME} INTERFACE
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
   "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>")
