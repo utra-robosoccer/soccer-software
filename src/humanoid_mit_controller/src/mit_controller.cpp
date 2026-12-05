@@ -2,6 +2,7 @@
 
 #include "humanoid_mit_controller/mit_controller.hpp"
 
+#include <expected>
 #include <format>
 #include <span>
 
@@ -10,7 +11,6 @@
 #include <cmath>
 #include <string>
 #include <utility>
-#include <variant>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
 #include "humanoid_mit_controller/mit_controller_parameters.hpp"
@@ -83,13 +83,14 @@ controller_interface::CallbackReturn MitImpedanceController::on_configure(
     "~/joint_references", rclcpp::QoS(1).best_effort(),
     [input = input_, logger = get_node()->get_logger()](const sensor_msgs::msg::JointState & msg) {
       const auto reference = make_reference(input->parameters, msg);
-      if (const auto * error = std::get_if<std::string>(&reference)) {
+      if (!reference) {
         RCLCPP_WARN_THROTTLE(
           logger, input->log_clock, kRejectionLogPeriodMs,
-          "Dropped a reference that %s; the previous one stays in force", error->c_str());
+          "Dropped a reference that %s; the previous one stays in force",
+          reference.error().c_str());
         return;
       }
-      input->buffer.publish(std::get<ReferenceFrame>(reference));
+      input->buffer.publish(*reference);
     });
 
   return controller_interface::CallbackReturn::SUCCESS;
@@ -230,7 +231,7 @@ std::string MitImpedanceController::interface_name(
   return s;
 }
 
-MitImpedanceController::ReferenceOrError MitImpedanceController::make_reference(
+std::expected<ReferenceFrame, std::string> MitImpedanceController::make_reference(
   const Parameters & parameters, const sensor_msgs::msg::JointState & msg)
 {
   const auto & joint_names = parameters.joint_names;
@@ -243,10 +244,10 @@ MitImpedanceController::ReferenceOrError MitImpedanceController::make_reference(
     }
     const auto j = static_cast<std::size_t>(joint - joint_names.begin());
     if (named.test(j)) {
-      return std::format("names '{}' twice", msg.name[i]);
+      return std::unexpected(std::format("names '{}' twice", msg.name[i]));
     }
     if (i >= msg.position.size()) {
-      return std::format("has no position for '{}'", msg.name[i]);
+      return std::unexpected(std::format("has no position for '{}'", msg.name[i]));
     }
     named.set(j);
     frame.joints[j] = joint_command(
@@ -254,7 +255,7 @@ MitImpedanceController::ReferenceOrError MitImpedanceController::make_reference(
   }
   for (std::size_t j = 0U; j < joint_names.size(); ++j) {
     if (!named.test(j)) {
-      return std::format("lacks '{}'", joint_names[j]);
+      return std::unexpected(std::format("lacks '{}'", joint_names[j]));
     }
   }
   return frame;

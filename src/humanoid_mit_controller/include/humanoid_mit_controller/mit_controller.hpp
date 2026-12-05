@@ -5,13 +5,14 @@
 #ifndef HUMANOID_MIT_CONTROLLER__MIT_CONTROLLER_HPP_
 #define HUMANOID_MIT_CONTROLLER__MIT_CONTROLLER_HPP_
 
+#include <expected>
+
 #include <array>
 #include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 #include <rclcpp/clock.hpp>
@@ -66,9 +67,6 @@ public:
     const rclcpp::Time & time, const rclcpp::Duration & period) override;
 
 private:
-  /// A reference, or why a message gives none. (std::expected is C++23.)
-  using ReferenceOrError = std::variant<ReferenceFrame, std::string>;
-
   /// The checked ROS parameters, as plain values.
   struct Parameters
   {
@@ -94,7 +92,7 @@ private:
   /// The reference `msg` gives this controller's joints, matched by name, or why it gives none: a
   /// joint missing, named twice or without a position. Other joints' names are ignored, and a
   /// velocity or effort that `msg` leaves out is zero.
-  static ReferenceOrError make_reference(
+  static std::expected<ReferenceFrame, std::string> make_reference(
     const Parameters & parameters, const sensor_msgs::msg::JointState & msg);
 
   /// Joint j's tuple: these targets with joint j's gains from `parameters`.
