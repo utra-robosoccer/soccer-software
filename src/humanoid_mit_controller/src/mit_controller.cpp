@@ -4,6 +4,7 @@
 
 #include <expected>
 #include <format>
+#include <ranges>
 #include <span>
 
 #include <algorithm>
@@ -202,12 +203,12 @@ controller_interface::return_type MitImpedanceController::update(
   }
 
   // Command interfaces are ordered: [joint0/pos, joint0/vel, ..., jointN/damping]
-  const std::size_t joints = input_->parameters.joint_names.size();
-  for (std::size_t j = 0U; j < joints; ++j) {
-    const std::size_t base = j * transport::kMitFields.size();
-    for (std::size_t f = 0U; f < transport::kMitFields.size(); ++f) {
-      const double value = reference->joints[j].*transport::kMitFields[f].member;
-      if (!command_interfaces_[base + f].set_value(value)) {
+  constexpr auto & kFields = transport::kMitFields;
+  for (const auto & [joint, handles] :
+    std::views::zip(reference->joints, command_interfaces_ | std::views::chunk(kFields.size())))
+  {
+    for (auto && [field, handle] : std::views::zip(kFields, handles)) {
+      if (!handle.set_value(joint.*field.member)) {
         return controller_interface::return_type::ERROR;
       }
     }
