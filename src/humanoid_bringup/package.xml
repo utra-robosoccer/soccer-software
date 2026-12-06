@@ -3,7 +3,7 @@
 <package format="3">
   <name>humanoid_bringup</name>
   <version>0.1.0</version>
-  <description>Bringup launch and configuration for the humanoid SIL stand.</description>
+  <description>Launch files, configuration and nodes for every robot: the SIL stand and walk, the dial benches and the leg prototype, in simulation or on hardware.</description>
   <maintainer email="pinsonanthony@gmail.com">Anthony Pinson</maintainer>
   <maintainer email="kc.takahashi04@gmail.com">Casey Takahashi</maintainer>
   <license>Apache-2.0</license>
