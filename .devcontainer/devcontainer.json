@@ -26,7 +26,6 @@
   ],
 
   "containerEnv": {
-    "HUMANOID_WORKSPACE": "/ws",
     "XAUTHORITY": "${containerWorkspaceFolder}/.devcontainer/.generated/Xauthority",
     "XDG_RUNTIME_DIR": "/tmp/runtime-root",
     "QT_X11_NO_MITSHM": "1",
