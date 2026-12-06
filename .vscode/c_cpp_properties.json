@@ -1,7 +1,8 @@
 {
   "configurations": [
     {
-      "name": "ros2",
+      // Not "ros2": the ROS 2 extension rewrites that configuration's includePath on every start.
+      "name": "Linux",
       "compileCommands": "${workspaceFolder}/build/compile_commands.json",
       "includePath": [
         "${workspaceFolder}/src/*/include/**",

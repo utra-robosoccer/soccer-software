@@ -55,7 +55,7 @@
         "ms-python.python",
         "ms-python.vscode-pylance",
         "ms-python.autopep8",
-        "ms-iot.vscode-ros",
+        "ranch-hand-robotics.rde-ros-2",
 
         "ms-vscode.cpptools",
         "ms-vscode.cmake-tools",
