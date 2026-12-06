@@ -70,6 +70,10 @@ colcon test && colcon test-result --verbose
 python3 -m model.generators.cli check   # after any change under model/
 ```
 
+C++ IntelliSense reads `build/compile_commands.json`, which `colcon build` writes, so build once
+after cloning. Until then, and for files no target compiles, it falls back to the `includePath`
+globs in `.vscode/c_cpp_properties.json`.
+
 ## Run
 
 Every launch needs a Zenoh router running first:
