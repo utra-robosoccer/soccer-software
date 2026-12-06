@@ -1,2 +1,2 @@
-// Prevent empty changes
+# Normalise line endings to LF, so a checkout on Windows produces no whitespace-only diffs.
 * text=auto eol=lf
