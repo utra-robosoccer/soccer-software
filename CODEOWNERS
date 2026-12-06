@@ -3,9 +3,8 @@
 
 # Safety-critical and generated paths (ADR-009)
 /model/robots/*/generated/     @KCTaka
-/protocol/                     @KCTaka
-/firmware/shared/generated/    @KCTaka
 /src/humanoid_transport/       @KCTaka
+/src/humanoid_transport_stm32/ @AKP-ANT @KCTaka
 /src/humanoid_safety/          @KCTaka
 /src/humanoid_actuator_system/ @KCTaka
 /tools/                        @KCTaka
